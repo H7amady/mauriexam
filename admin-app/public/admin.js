@@ -1,12 +1,17 @@
-// Form/DOM wiring for FR-3 (admin payment review & activation). The actual
-// business logic (the collectionGroup query, the activation write) lives in
-// admin-core.js so it can be imported and tested directly by the Node test
-// suite without a browser/DOM — same split as candidate-app's
-// register.js / registration-core.js.
+// Form/DOM wiring for FR-1 (Create Candidate) and FR-3 (top-up an existing
+// Candidate's access). The actual business logic (Auth account creation,
+// Firestore writes, Track loading, phone lookup) lives in admin-core.js so
+// it can be imported and tested directly by the Node test suite without a
+// browser/DOM — same split as candidate-app's status.js / status-core.js.
 
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth, db } from './firebase-config.js';
-import { loadPendingActivations, activateCandidate } from './admin-core.js';
+import { auth, db, provisioningAuth } from './firebase-config.js';
+import {
+  loadTracks,
+  createCandidateAccount,
+  findCandidateByPhone,
+  activateCandidate,
+} from './admin-core.js';
 
 const loginSection = document.getElementById('login-section');
 const loginForm = document.getElementById('login-form');
@@ -16,20 +21,47 @@ const loginPasswordInput = document.getElementById('login-password');
 const loginSubmitButton = loginForm.querySelector('button[type="submit"]');
 
 // Bumped on every auth state transition (sign-in, sign-out, or a
-// still-in-flight session being superseded by a new one). refreshPendingList
-// captures the generation active when it was called and checks it hasn't
-// moved on before writing to the DOM, so a slow collectionGroup query that
-// resolves after the admin has already signed out can't repopulate the
-// (now-hidden) admin section.
+// still-in-flight session being superseded by a new one). Async work below
+// captures the generation active when it started and checks it hasn't moved
+// on before writing to the DOM, so a slow query that resolves after the
+// admin has already signed out can't repopulate the (now-hidden) admin
+// section.
 let sessionGeneration = 0;
 
 const adminSection = document.getElementById('admin-section');
 const adminEmailLabel = document.getElementById('admin-email');
 const signOutButton = document.getElementById('sign-out-button');
-const listError = document.getElementById('list-error');
-const listEmpty = document.getElementById('list-empty');
-const listBody = document.getElementById('pending-list');
-const refreshButton = document.getElementById('refresh-button');
+
+// -- Create Candidate (FR-1) --------------------------------------------
+
+const createForm = document.getElementById('create-candidate-form');
+const createPhoneInput = document.getElementById('create-phone');
+const createTrackSelect = document.getElementById('create-track');
+const createWindowInput = document.getElementById('create-access-window');
+const createCreditsInput = document.getElementById('create-attempt-credits');
+const createSubmitButton = createForm.querySelector('button[type="submit"]');
+const createError = document.getElementById('create-error');
+const createResult = document.getElementById('create-result');
+const createResultPhone = document.getElementById('create-result-phone');
+const createResultPassword = document.getElementById('create-result-password');
+
+// -- Top Up Existing Candidate (FR-3) ------------------------------------
+
+const lookupForm = document.getElementById('lookup-form');
+const lookupPhoneInput = document.getElementById('lookup-phone');
+const lookupSubmitButton = lookupForm.querySelector('button[type="submit"]');
+const lookupError = document.getElementById('lookup-error');
+const topupSection = document.getElementById('topup-section');
+const topupCandidateLabel = document.getElementById('topup-candidate-label');
+const topupForm = document.getElementById('topup-form');
+const topupTrackSelect = document.getElementById('topup-track');
+const topupWindowInput = document.getElementById('topup-access-window');
+const topupCreditsInput = document.getElementById('topup-attempt-credits');
+const topupSubmitButton = topupForm.querySelector('button[type="submit"]');
+const topupError = document.getElementById('topup-error');
+const topupSuccess = document.getElementById('topup-success');
+
+let foundCandidateUid = null;
 
 function showLoginError(message) {
   loginError.textContent = message;
@@ -52,132 +84,228 @@ function describeAuthError(error) {
   }
 }
 
-function formatTimestamp(value) {
-  if (!value) return '';
-  const dateValue = typeof value.toDate === 'function' ? value.toDate() : value;
-  if (!(dateValue instanceof Date) || Number.isNaN(dateValue.getTime())) return '';
-  return dateValue.toLocaleString();
-}
-
-function formatPaymentReference(paymentReference) {
-  if (!paymentReference) return '(none submitted)';
-  if (typeof paymentReference === 'string') return paymentReference;
-  try {
-    return JSON.stringify(paymentReference);
-  } catch {
-    return String(paymentReference);
+function describeCandidateCreationError(error) {
+  switch (error?.code) {
+    case 'auth/email-already-in-use':
+      return 'This phone number is already registered.';
+    case 'auth/invalid-email':
+      return 'Invalid phone number.';
+    case 'auth/weak-password':
+      return 'The generated password was rejected as too weak. Please try again.';
+    default:
+      if (error?.message === 'invalid-phone') {
+        return 'Please enter a valid phone number.';
+      }
+      return error?.message || 'Failed to create the candidate account.';
   }
 }
 
-function buildRow(activation) {
-  const tr = document.createElement('tr');
+function populateTrackSelect(selectEl, tracks) {
+  selectEl.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = tracks.length > 0 ? 'Select a Track...' : 'No Tracks available';
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  selectEl.appendChild(placeholder);
 
-  const cell = (text) => {
-    const td = document.createElement('td');
-    td.textContent = text;
-    return td;
-  };
-
-  tr.appendChild(cell(activation.phone || activation.uid));
-  tr.appendChild(cell(activation.trackId));
-  tr.appendChild(cell(formatPaymentReference(activation.paymentReference)));
-  tr.appendChild(cell(formatTimestamp(activation.createdAt)));
-
-  const actionTd = document.createElement('td');
-  const windowInput = document.createElement('input');
-  windowInput.type = 'date';
-  windowInput.title = 'Access Window end date (optional)';
-  windowInput.setAttribute('aria-label', 'Access Window end date (optional)');
-
-  const creditsInput = document.createElement('input');
-  creditsInput.type = 'number';
-  creditsInput.min = '0';
-  creditsInput.step = '1';
-  creditsInput.placeholder = 'Attempt credits';
-  creditsInput.title = 'Attempt Credits (optional)';
-  creditsInput.setAttribute('aria-label', 'Attempt Credits (optional)');
-
-  const activateButton = document.createElement('button');
-  activateButton.type = 'button';
-  activateButton.textContent = 'Activate';
-
-  const rowError = document.createElement('div');
-  rowError.className = 'row-error';
-  rowError.hidden = true;
-
-  activateButton.addEventListener('click', async () => {
-    rowError.hidden = true;
-
-    const accessWindowEnd = windowInput.value ? new Date(`${windowInput.value}T23:59:59`) : undefined;
-
-    let attemptCreditsRemaining;
-    if (creditsInput.value) {
-      const parsed = parseInt(creditsInput.value, 10);
-      if (Number.isNaN(parsed)) {
-        rowError.textContent = 'Attempt Credits must be a whole number.';
-        rowError.hidden = false;
-        return;
-      }
-      attemptCreditsRemaining = parsed;
-    }
-
-    // activateCandidate() itself enforces "at least one of the two must be
-    // set" (so any caller gets that guarantee, not just this form) — this
-    // UI relies on that same check rather than duplicating it, and just
-    // surfaces whatever it throws via the catch block below.
-
-    activateButton.disabled = true;
-    try {
-      await activateCandidate({
-        db,
-        uid: activation.uid,
-        trackId: activation.trackId,
-        accessWindowEnd,
-        attemptCreditsRemaining,
-      });
-      tr.remove();
-      updateEmptyState();
-    } catch (error) {
-      rowError.textContent = `Activation failed: ${error?.message || error}`;
-      rowError.hidden = false;
-      activateButton.disabled = false;
-    }
+  tracks.forEach((track) => {
+    const option = document.createElement('option');
+    option.value = track.id;
+    option.textContent = track?.name?.ar || track?.name?.fr || track.id;
+    selectEl.appendChild(option);
   });
-
-  const actionWrap = document.createElement('div');
-  actionWrap.className = 'action-wrap';
-  actionWrap.appendChild(windowInput);
-  actionWrap.appendChild(creditsInput);
-  actionWrap.appendChild(activateButton);
-  actionTd.appendChild(actionWrap);
-  actionTd.appendChild(rowError);
-  tr.appendChild(actionTd);
-
-  return tr;
 }
 
-function updateEmptyState() {
-  listEmpty.hidden = listBody.children.length !== 0;
+// `generation` is the sessionGeneration captured by the caller (onAuthStateChanged)
+// before this started — checked after the await so a slow loadTracks() that
+// resolves after the admin has already signed out (or a newer sign-in has
+// superseded this one) can't repopulate the Track selects of a session that
+// is no longer current.
+async function renderTrackSelects(generation) {
+  const tracks = await loadTracks(db);
+  if (generation !== sessionGeneration) return;
+  populateTrackSelect(createTrackSelect, tracks);
+  populateTrackSelect(topupTrackSelect, tracks);
 }
 
-async function refreshPendingList() {
+function parseAccessWindow(value) {
+  return value ? new Date(`${value}T23:59:59`) : undefined;
+}
+
+function parseAttemptCredits(value) {
+  if (!value) return { value: undefined, error: null };
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    return { value: undefined, error: 'Attempt Credits must be a whole number.' };
+  }
+  return { value: parsed, error: null };
+}
+
+createForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
   const generation = sessionGeneration;
-  listError.hidden = true;
+  createError.hidden = true;
+  createResult.hidden = true;
+
+  const phone = createPhoneInput.value.trim();
+  const trackId = createTrackSelect.value;
+  const accessWindowEnd = parseAccessWindow(createWindowInput.value);
+  const { value: attemptCreditsRemaining, error: creditsError } = parseAttemptCredits(
+    createCreditsInput.value
+  );
+
+  if (!phone) {
+    createError.textContent = 'Please enter a phone number.';
+    createError.hidden = false;
+    return;
+  }
+  if (!trackId) {
+    createError.textContent = 'Please select a Track.';
+    createError.hidden = false;
+    return;
+  }
+  if (creditsError) {
+    createError.textContent = creditsError;
+    createError.hidden = false;
+    return;
+  }
+
+  // createCandidateAccount itself enforces "at least one of the two must be
+  // set" (so any caller gets that guarantee, not just this form) — this UI
+  // relies on that same check rather than duplicating it, and just surfaces
+  // whatever it throws via the catch block below.
+
+  createSubmitButton.disabled = true;
   try {
-    const pending = await loadPendingActivations(db);
-    // The admin may have signed out (or a newer sign-in superseded this
-    // one) while this query was in flight — don't repopulate a section
-    // that's no longer this session's, or that's now hidden.
+    const { phone: createdPhone, password } = await createCandidateAccount({
+      auth,
+      provisioningAuth,
+      db,
+      phone,
+      trackId,
+      accessWindowEnd,
+      attemptCreditsRemaining,
+    });
+
+    // The admin could have signed out (or a newer sign-in superseded this
+    // one) while the account was being created — don't show a just-created
+    // Candidate's one-time password on a session it doesn't belong to.
     if (generation !== sessionGeneration) return;
-    listBody.innerHTML = '';
-    pending.forEach((activation) => listBody.appendChild(buildRow(activation)));
-    updateEmptyState();
+    createForm.reset();
+    createResultPhone.textContent = createdPhone;
+    createResultPassword.textContent = password;
+    createResult.hidden = false;
   } catch (error) {
     if (generation !== sessionGeneration) return;
-    listError.textContent = `Failed to load pending activations: ${error?.message || error}`;
-    listError.hidden = false;
+    createError.textContent = describeCandidateCreationError(error);
+    createError.hidden = false;
+  } finally {
+    if (generation === sessionGeneration) createSubmitButton.disabled = false;
   }
-}
+});
+
+lookupForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const generation = sessionGeneration;
+  lookupError.hidden = true;
+  topupSection.hidden = true;
+  topupSuccess.hidden = true;
+  foundCandidateUid = null;
+
+  const phone = lookupPhoneInput.value.trim();
+  if (!phone) {
+    lookupError.textContent = 'Please enter a phone number to look up.';
+    lookupError.hidden = false;
+    return;
+  }
+
+  lookupSubmitButton.disabled = true;
+  try {
+    const candidate = await findCandidateByPhone(db, phone);
+    // The admin could have signed out (or a newer sign-in superseded this
+    // one) while the lookup was in flight — don't populate a top-up section
+    // that belongs to a session that's no longer current.
+    if (generation !== sessionGeneration) return;
+    if (!candidate) {
+      lookupError.textContent = 'No candidate found with that phone number.';
+      lookupError.hidden = false;
+      return;
+    }
+    foundCandidateUid = candidate.uid;
+    topupCandidateLabel.textContent = candidate.phone || candidate.uid;
+    topupSection.hidden = false;
+  } catch (error) {
+    if (generation !== sessionGeneration) return;
+    lookupError.textContent = `Lookup failed: ${error?.message || error}`;
+    lookupError.hidden = false;
+  } finally {
+    if (generation === sessionGeneration) lookupSubmitButton.disabled = false;
+  }
+});
+
+topupForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const generation = sessionGeneration;
+  topupError.hidden = true;
+  topupSuccess.hidden = true;
+
+  if (!foundCandidateUid) {
+    topupError.textContent = 'Look up a candidate by phone number first.';
+    topupError.hidden = false;
+    return;
+  }
+
+  const trackId = topupTrackSelect.value;
+  const accessWindowEnd = parseAccessWindow(topupWindowInput.value);
+  const { value: attemptCreditsRemaining, error: creditsError } = parseAttemptCredits(
+    topupCreditsInput.value
+  );
+
+  if (!trackId) {
+    topupError.textContent = 'Please select a Track.';
+    topupError.hidden = false;
+    return;
+  }
+  if (creditsError) {
+    topupError.textContent = creditsError;
+    topupError.hidden = false;
+    return;
+  }
+
+  topupSubmitButton.disabled = true;
+  try {
+    await activateCandidate({
+      db,
+      uid: foundCandidateUid,
+      trackId,
+      accessWindowEnd,
+      attemptCreditsRemaining,
+    });
+    // The admin could have signed out (or a newer sign-in superseded this
+    // one) while the update was in flight — don't show a success message on
+    // a session that's no longer current.
+    if (generation !== sessionGeneration) return;
+    topupForm.reset();
+    topupSuccess.hidden = false;
+  } catch (error) {
+    if (generation !== sessionGeneration) return;
+    if (error?.code === 'not-found') {
+      // activateCandidate's updateDoc() requires the target document to
+      // already exist — the found candidate simply has no activations/{trackId}
+      // document for the Track the admin picked here (they've never been
+      // given access to it). Surface a clear, actionable message instead of
+      // Firestore's raw not-found error.
+      topupError.textContent =
+        'This candidate has no activation for that Track yet — use Create Candidate to add one.';
+    } else {
+      topupError.textContent = `Update failed: ${error?.message || error}`;
+    }
+    topupError.hidden = false;
+  } finally {
+    if (generation === sessionGeneration) topupSubmitButton.disabled = false;
+  }
+});
 
 loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -196,7 +324,6 @@ loginForm.addEventListener('submit', async (event) => {
 });
 
 signOutButton.addEventListener('click', () => signOut(auth));
-refreshButton.addEventListener('click', () => refreshPendingList());
 
 onAuthStateChanged(auth, async (user) => {
   sessionGeneration += 1;
@@ -232,5 +359,12 @@ onAuthStateChanged(auth, async (user) => {
   loginSection.hidden = true;
   adminSection.hidden = false;
   adminEmailLabel.textContent = user.email || user.uid;
-  await refreshPendingList();
+
+  try {
+    await renderTrackSelects(generation);
+  } catch (error) {
+    if (generation !== sessionGeneration) return;
+    createError.textContent = `Failed to load Tracks: ${error?.message || error}`;
+    createError.hidden = false;
+  }
 });

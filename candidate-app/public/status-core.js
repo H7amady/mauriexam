@@ -1,7 +1,7 @@
 // Pure status-view business logic (FR-4), extracted out of status.js so it
 // has no top-level DOM dependency and can be exercised directly by the
 // automated test suite (test/activation.test.mjs) — same split as
-// registration-core.js for FR-1 / admin-core.js for FR-3.
+// admin-core.js for FR-1/FR-3.
 //
 // Zone A only (AD-1): reading the signed-in candidate's own activations is
 // a direct client SDK -> Firestore read under Security Rules (isOwner).

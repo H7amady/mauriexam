@@ -1,17 +1,15 @@
 // Form/DOM wiring for FR-4 (candidate's own activation status view). The
-// actual business logic (loading activations, classifying Pending/Active/
-// expired/exhausted) lives in status-core.js so it can be imported and
-// tested directly by the Node test suite without a browser/DOM — same
-// split as register.js / registration-core.js.
+// actual business logic (loading activations, classifying Active/expired/
+// exhausted) lives in status-core.js so it can be imported and tested
+// directly by the Node test suite without a browser/DOM.
 //
-// No dedicated "login page" exists yet in candidate-app (see
-// deferred-work.md — a real return-visit login/password-reset flow is
-// explicitly deferred to a future story). register.js already leaves a
-// newly-registered candidate signed in for the rest of that browser
-// session, so the common path here needs no extra sign-in step. For a
-// returning visit in a fresh session, this page falls back to a minimal
-// inline sign-in using the same phone-to-email-alias bridge (AD-11,
-// alias.js) registration uses, rather than leaving the page unusable.
+// This is candidate-app's only page (spec-1-1-1-3): public self-registration
+// is retired, accounts are admin-created (FR-1), and there is no separate
+// "login page" (a dedicated password-reset flow is explicitly deferred to a
+// future story, see deferred-work.md) — this page's own inline sign-in,
+// using the same phone-to-email-alias bridge (AD-11, alias.js) the admin
+// used to create the account, is the Candidate's one and only entry point
+// into the product.
 
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { onSnapshot, collection, doc, getDoc } from 'firebase/firestore';
@@ -99,9 +97,15 @@ async function renderActivation(activation) {
 
   switch (classification.state) {
     case 'pending':
+      // Defensive only: every account is admin-created already-Active
+      // (spec-1-1-1-3, AD-13) — no code path in this product ever creates a
+      // 'pending' activation any more, so a Candidate should never actually
+      // see this. If it's ever reached regardless, point them at the
+      // operator rather than showing retired payment-reference-submission
+      // copy (FR-2 is retired).
       badge.className = 'badge badge-pending';
-      badge.textContent = 'بانتظار التفعيل';
-      detail.textContent = 'الرجاء إرسال الدفعة عبر بنكيلي وإرسال مرجع الدفع (اسم أو رقم هاتف المرسل) لتفعيل حسابك.';
+      badge.textContent = 'لم يتم التفعيل بعد';
+      detail.textContent = 'لم يتم تفعيل حسابك بعد لهذا المسار. الرجاء التواصل مع الإدارة.';
       break;
     case 'active': {
       badge.className = 'badge badge-active';

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>التسجيل - Mauriexam</title>
+  <title>حالة التفعيل - Mauriexam</title>
   <style>
     :root {
       color-scheme: light;
@@ -14,10 +14,14 @@
       --accent-ink: #ffffff;
       --error: #b3261e;
       --error-bg: #fbe9e7;
-      --success: #1b5e20;
-      --success-bg: #e6f4ea;
       --bg: #f5f6fa;
       --card-bg: #ffffff;
+      --pending-bg: #fff4e0;
+      --pending-ink: #8a5a00;
+      --active-bg: #e6f4ea;
+      --active-ink: #1b5e20;
+      --blocked-bg: #fbe9e7;
+      --blocked-ink: #b3261e;
     }
 
     * {
@@ -37,21 +41,15 @@
 
     main {
       width: 100%;
-      max-width: 26rem;
+      max-width: 30rem;
     }
 
     h1 {
       font-size: 1.4rem;
-      margin: 0 0 0.25rem;
+      margin: 0 0 1rem;
     }
 
-    p.subtitle {
-      color: var(--muted);
-      margin: 0 0 1.5rem;
-      font-size: 0.95rem;
-    }
-
-    form {
+    form#signin-form {
       background: var(--card-bg);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -65,29 +63,18 @@
       display: block;
       font-size: 0.9rem;
       margin-bottom: 0.35rem;
-      color: var(--ink);
     }
 
-    input,
-    select {
+    input {
       width: 100%;
       font-size: 1rem;
       padding: 0.75rem;
       border: 1px solid var(--border);
       border-radius: 8px;
-      background: #fff;
-      color: var(--ink);
-      min-height: 3rem; /* mobile touch target */
-    }
-
-    input:focus,
-    select:focus {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
+      min-height: 3rem;
     }
 
     button {
-      margin-top: 0.25rem;
       min-height: 3rem;
       font-size: 1.05rem;
       font-weight: 600;
@@ -98,32 +85,80 @@
       cursor: pointer;
     }
 
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .hint {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: -0.5rem;
-    }
-
     .message {
       border-radius: 8px;
       padding: 0.75rem 1rem;
       font-size: 0.9rem;
-      line-height: 1.4;
-    }
-
-    .message.error {
       background: var(--error-bg);
       color: var(--error);
     }
 
-    .message.success {
-      background: var(--success-bg);
-      color: var(--success);
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    #sign-out-button {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      min-height: 2.5rem;
+      padding: 0 1rem;
+    }
+
+    .status-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .status-card h2 {
+      font-size: 1.1rem;
+      margin: 0 0 0.5rem;
+    }
+
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+    }
+
+    .badge-pending {
+      background: var(--pending-bg);
+      color: var(--pending-ink);
+    }
+
+    .badge-active {
+      background: var(--active-bg);
+      color: var(--active-ink);
+    }
+
+    .badge-blocked {
+      background: var(--blocked-bg);
+      color: var(--blocked-ink);
+    }
+
+    .detail {
+      margin: 0;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    #status-empty {
+      padding: 1rem;
+      color: var(--muted);
+      background: var(--card-bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      text-align: center;
     }
 
     [hidden] {
@@ -133,58 +168,44 @@
 </head>
 <body>
   <main>
-    <h1>إنشاء حساب مترشح</h1>
-    <p class="subtitle">أدخل رقم هاتفك وكلمة مرور واختر المسار الذي تستعد له.</p>
+    <h1>حالة التفعيل</h1>
 
-    <form id="register-form" novalidate>
-      <div id="form-error" class="message error" role="alert" hidden></div>
-      <div id="form-success" class="message success" role="status" hidden></div>
+    <section id="signin-section">
+      <form id="signin-form" novalidate>
+        <div id="signin-error" class="message" role="alert" hidden></div>
+        <div>
+          <label for="signin-phone">رقم الهاتف</label>
+          <input id="signin-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required />
+        </div>
+        <div>
+          <label for="signin-password">كلمة المرور</label>
+          <input id="signin-password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit">تسجيل الدخول</button>
+      </form>
+    </section>
 
-      <div>
-        <label for="phone">رقم الهاتف</label>
-        <input
-          id="phone"
-          name="phone"
-          type="tel"
-          inputmode="tel"
-          autocomplete="tel"
-          placeholder="22212345678"
-          required
-        />
+    <section id="status-section" hidden>
+      <div class="top-bar">
+        <span></span>
+        <button id="sign-out-button" type="button">تسجيل الخروج</button>
       </div>
-
-      <div>
-        <label for="password">كلمة المرور</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autocomplete="new-password"
-          minlength="6"
-          required
-        />
-        <p class="hint">6 أحرف على الأقل.</p>
-      </div>
-
-      <div>
-        <label for="track">المسار</label>
-        <select id="track" name="track" required>
-          <option value="" disabled selected>...جارٍ التحميل</option>
-        </select>
-      </div>
-
-      <button id="submit-button" type="submit">تسجيل</button>
-    </form>
+      <div id="status-error" class="message" role="alert" hidden></div>
+      <div id="status-empty" hidden>لم تسجل اهتمامك بأي مسار بعد.</div>
+      <div id="status-list"></div>
+    </section>
   </main>
 
   <!--
-    Import map (AD-8: no bundler) — maps the bare specifiers the Firebase
-    npm package also exposes ("firebase/app", "firebase/auth",
-    "firebase/firestore") to the equivalent gstatic.com CDN builds, so
-    firebase-config.js / register.js / registration-core.js can use the same
-    bare imports in the browser as test/registration.test.mjs uses in Node
-    (resolved there via node_modules instead). Must appear before any
-    module script that uses these specifiers.
+    Import map (AD-8: no bundler). This is now candidate-app's only page
+    (the retired self-registration index.html/register.js/registration-core.js
+    are gone) — maps the bare specifiers the Firebase npm package also
+    exposes ("firebase/app", "firebase/auth", "firebase/firestore") to the
+    equivalent gstatic.com CDN builds, so firebase-config.js / status.js /
+    status-core.js / alias.js can use the same bare imports in the browser as
+    test/activation.test.mjs uses in Node (resolved there via node_modules
+    instead). Must appear before any module script that uses these
+    specifiers.
   -->
   <script type="importmap">
     {
@@ -195,6 +216,6 @@
       }
     }
   </script>
-  <script type="module" src="./register.js"></script>
+  <script type="module" src="./status.js"></script>
 </body>
 </html>

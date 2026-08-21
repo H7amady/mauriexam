@@ -33,30 +33,33 @@ service cloud.firestore {
     // Owner read/write only; a candidate can never read or write another
     // candidate's document, authenticated or not.
     match /candidates/{uid} {
-      // Story 1.3: the admin needs to read a candidate's phone number to
-      // render the pending-payments list (FR-3) alongside the activation
-      // doc below. This is read-only — admin write access to this document
-      // is still denied (`allow update: if false` below is unchanged), and
-      // a non-admin candidate still only ever sees their own document.
+      // Story 1.3/spec-1-1-1-3: the admin needs to read a candidate's phone
+      // number (e.g. admin-core.js's findCandidateByPhone lookup for the
+      // top-up flow) alongside the activation doc below. This is read-only —
+      // admin write access to this document is still denied (`allow update:
+      // if false` below is unchanged), and a non-admin candidate still only
+      // ever sees their own document.
       allow read: if isOwner(uid) || isAdmin();
 
-      // Registration creates exactly this shape: real phone number + a
+      // Rework (spec-1-1-1-3, AD-13): admin-created accounts only — there is
+      // no Candidate-authored create path at all any more. The admin
+      // console creates exactly this shape: real phone number + a
       // server-set creation timestamp. No activation/status fields live on
       // this document (those are AD-13 admin-write-only concerns, handled
       // under the activations subcollection below).
       //
-      // The phone field must match the alias email (AD-11) that
-      // authenticated this request, so a signed-in candidate can't write an
-      // arbitrary phone value unrelated to the one that created their
-      // account; createdAt must be the server's own commit time, not a
+      // createdAt must be the server's own commit time, not a
       // client-supplied value; phone is capped at 20 chars (well above any
-      // real phone number length) as a sanity bound.
-      allow create: if isOwner(uid)
+      // real phone number length) as a sanity bound. There is no longer an
+      // alias-email-matches-phone check here (Story 1.1's original rule) —
+      // that check only made sense when the candidate authenticated as
+      // themselves was the writer; the writer is now the admin, whose own
+      // Auth email has no relationship to the candidate's phone number.
+      allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['phone', 'createdAt'])
         && request.resource.data.phone is string
         && request.resource.data.phone.size() > 0
         && request.resource.data.phone.size() <= 20
-        && request.auth.token.email == request.resource.data.phone + '@candidates.mauriexam.internal'
         && request.resource.data.createdAt == request.time;
 
       // No self-update/delete of the profile in this story.
@@ -64,32 +67,46 @@ service cloud.firestore {
       allow delete: if false;
 
       // candidates/{uid}/activations/{trackId} — one doc per Track a
-      // candidate has registered interest in. A candidate may create their
-      // own Pending entry only; every other status/field mutation (payment
-      // reference, admin activation fields per AD-13) is deferred to later
-      // stories and denied here by default.
+      // candidate has access to. Created admin-only, already 'active'
+      // (spec-1-1-1-3, AD-13); there is no Candidate-authored create path at
+      // all, and no 'pending' status anywhere in this schema any more.
       match /activations/{trackId} {
-        // Story 1.3: the admin needs read access across every candidate's
-        // activations (not just their own) to list every Pending
-        // Candidate-Track pair (FR-3) via a collectionGroup(db, 'activations')
-        // query — collection-group queries are evaluated per-document
-        // against this same rule, so isAdmin() here is what makes that
-        // query legal. A non-admin candidate is unaffected: isOwner(uid)
-        // still denies them read access to anyone else's activation.
+        // The admin needs read access across every candidate's activations
+        // (not just their own) — e.g. the bottom-of-file collectionGroup
+        // match below authorizes a collectionGroup(db, 'activations') query
+        // for any future admin-facing cross-candidate view; isAdmin() here
+        // covers direct per-document admin reads. A non-admin candidate is
+        // unaffected: isOwner(uid) still denies them read access to anyone
+        // else's activation.
         allow read: if isOwner(uid) || isAdmin();
 
+        // Rework (spec-1-1-1-3, AD-13): admin-only create — no
+        // Candidate-authored create path at all. An activation is created
+        // 'active' or not at all; 'pending' never appears in new code.
+        // accessWindowEnd/attemptCreditsRemaining are optional *at creation*
+        // too (same type/range guards as the top-up `update` rule below) so
+        // admin-core.js's createCandidateAccount can write the candidate
+        // profile and the fully-formed active activation (status + whichever
+        // limits the admin set) in a single atomic writeBatch — there is no
+        // longer a two-step create-then-update window where a candidate's
+        // status listener could observe "active with no limits at all".
+        //
         // trackId must also match the path segment (an internally
-        // consistent doc) and reference a Track that actually exists —
-        // closing the gap the spec's I/O matrix explicitly deferred to a
-        // future story is now moot since it's cheap to check here.
-        allow create: if isOwner(uid)
-          && request.resource.data.keys().hasOnly(['trackId', 'status', 'createdAt'])
+        // consistent doc) and reference a Track that actually exists.
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(
+            ['trackId', 'status', 'createdAt', 'accessWindowEnd', 'attemptCreditsRemaining'])
           && request.resource.data.trackId is string
           && request.resource.data.trackId.size() > 0
           && request.resource.data.trackId == trackId
           && exists(/databases/$(database)/documents/tracks/$(trackId))
-          && request.resource.data.status == 'pending'
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.status == 'active'
+          && request.resource.data.createdAt == request.time
+          && (!('accessWindowEnd' in request.resource.data)
+            || request.resource.data.accessWindowEnd is timestamp)
+          && (!('attemptCreditsRemaining' in request.resource.data)
+            || (request.resource.data.attemptCreditsRemaining is int
+              && request.resource.data.attemptCreditsRemaining >= 0));
 
         // Story 1.3 (AD-13, AD-10): activation fields are admin-write-only,
         // never inherited from `isOwner(uid)` — the owner has no update
@@ -130,17 +147,21 @@ service cloud.firestore {
       }
     }
 
-    // Story 1.3: a collectionGroup(db, 'activations') query (Design Notes)
-    // is how the admin lists every Pending Candidate-Track pair without a
-    // denormalized top-level collection. Firestore only authorizes a
-    // collection-group query against a rule declared with a recursive
-    // wildcard match on the collection name — the fixed-depth match nested
-    // under /candidates/{uid} above governs direct get()/owner-scoped
-    // collection reads, but does not, by itself, authorize the
-    // collection-group form of the query. This block exists solely to make
-    // that query legal for the admin; it grants nothing beyond read, and
-    // nothing beyond isAdmin() (a Candidate's own-document read continues
-    // to go through the isOwner(uid) rule above, which this doesn't touch).
+    // A collectionGroup(db, 'activations') query is how an admin view could
+    // list activations across every candidate without a denormalized
+    // top-level collection (originally added for Story 1.3's now-retired
+    // pending-payments list; no current admin-app code path issues this
+    // query any more, per-candidate lookups are all admin-core.js needs
+    // today, but the rule is kept available for a future cross-candidate
+    // admin view). Firestore only authorizes a collection-group query
+    // against a rule declared with a recursive wildcard match on the
+    // collection name — the fixed-depth match nested under
+    // /candidates/{uid} above governs direct get()/owner-scoped collection
+    // reads, but does not, by itself, authorize the collection-group form of
+    // the query. This block exists solely to make that query legal for the
+    // admin; it grants nothing beyond read, and nothing beyond isAdmin() (a
+    // Candidate's own-document read continues to go through the
+    // isOwner(uid) rule above, which this doesn't touch).
     match /{path=**}/activations/{trackId} {
       allow read: if isAdmin();
     }

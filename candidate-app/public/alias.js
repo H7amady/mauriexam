@@ -1,7 +1,11 @@
 // Pure helper — no Firebase imports — so it is importable both by
-// register.js (browser, via a relative import) and by the Node test suite
-// (test/registration.test.mjs) without pulling in the CDN-only Firebase SDK
-// modules that register.js and firebase-config.js depend on.
+// status.js (browser, via a relative import) and by the Node test suite
+// (test/activation.test.mjs) without pulling in the CDN-only Firebase SDK
+// modules that status.js and firebase-config.js depend on. (A duplicate of
+// this file also lives at admin-app/public/alias.js — see that copy's header
+// comment for why: AD-7 keeps candidate-app and admin-app separate
+// deployable units, so admin-app's createCandidateAccount can't reach into
+// candidate-app/public at runtime.)
 //
 // Single source of truth for the phone-to-email-alias bridge (AD-11): the
 // Auth account's email is a synthesized alias derived from the phone

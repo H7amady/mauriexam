@@ -1,26 +1,30 @@
-// Automated test against the emulators (Story 1.3/1.4 Verification): covers
-// the I/O & Edge-Case Matrix (admin activation succeeds, non-admin
-// activation denied, admin pending-payments listing, and the three
-// candidate-visible status states) plus the AD-13 boundary that Story 1.1's
-// existing rules/tests must keep passing unmodified.
+// Automated test against the emulators (spec-1-1-1-3 Verification): covers
+// the I/O & Edge-Case Matrix (admin creates an active Candidate account,
+// duplicate phone rejected, neither-limit rejected, non-admin create denied,
+// admin top-up, and the three candidate-visible status states) plus the
+// AD-13 boundary that account creation is admin-only end to end.
 //
 // Requires `npm run emulators` (Auth + Firestore) to already be running.
 //
-// Unlike registration.test.mjs, this suite does NOT wipe the entire
-// emulator dataset in `before()` — it runs in the same `npm test` process
-// alongside registration.test.mjs against one shared emulator instance, and
-// a full wipe here would race with that file's own wipe/seed lifecycle.
-// Every uid and the track id used below are unique to this file, so
-// leftover data from other runs/files cannot make an assertion here pass or
-// fail incorrectly (list assertions check "the expected row is present",
-// never an exact count).
+// This is now the *only* test file (test/registration.test.mjs, which
+// tested the retired self-registration flow, no longer exists) — so unlike
+// its previous revision, this suite now safely wipes the emulator dataset in
+// before() for a deterministic, idempotent run: there is no other test
+// file's wipe/seed lifecycle left to race against, and doing so keeps
+// repeated `npm test` runs against one long-running `npm run emulators`
+// session from colliding with this file's own fixed phone-number literals.
 //
 // The rules-unit-testing tests exercise the real production functions
-// (admin-app/public/admin-core.js's activateCandidate/loadPendingActivations,
-// candidate-app/public/status-core.js's classifyActivation) against
-// @firebase/rules-unit-testing's authenticated contexts, which apply
-// firestore.rules for real — this is what proves the AD-13 admin-write-only
-// boundary, not a hand-rolled reimplementation of it in the test.
+// (admin-app/public/admin-core.js's createCandidateAccount/activateCandidate/
+// findCandidateByPhone, candidate-app/public/status-core.js's
+// classifyActivation) against @firebase/rules-unit-testing's authenticated
+// contexts, which apply firestore.rules for real — this is what proves the
+// AD-13 admin-write-only-end-to-end boundary, not a hand-rolled
+// reimplementation of it in the test. createCandidateAccount's own Auth
+// account creation is exercised against a *real* Firebase Auth client
+// (connected to the Auth emulator), not a rules-unit-testing context —
+// rules-unit-testing only fabricates Firestore token claims, it doesn't
+// create real Auth users.
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,21 +46,33 @@ const {
   updateDoc,
   deleteDoc,
   getDoc,
-  collectionGroup,
+  getDocs,
   query,
   where,
-  getDocs,
   onSnapshot,
+  serverTimestamp,
+  Timestamp: ClientTimestamp,
 } = await import('firebase/firestore');
 const { initializeApp: initAdminApp, deleteApp: deleteAdminApp } = await import(
   'firebase-admin/app'
 );
 const { getFirestore: getAdminFirestore, Timestamp } = await import('firebase-admin/firestore');
+const { getAuth: getAdminAuth } = await import('firebase-admin/auth');
+const { initializeApp: initClientApp, deleteApp: deleteClientApp } = await import('firebase/app');
+const {
+  getAuth: getClientAuth,
+  connectAuthEmulator,
+  signInWithEmailAndPassword,
+  signOut,
+} = await import('firebase/auth');
 
 const { classifyActivation, loadCandidateActivations, mapActivationDoc } = await import(
   '../candidate-app/public/status-core.js'
 );
-const { activateCandidate, loadPendingActivations } = await import(
+const candidateAlias = await import('../candidate-app/public/alias.js');
+const adminAlias = await import('../admin-app/public/alias.js');
+const { buildAliasEmail } = adminAlias;
+const { activateCandidate, createCandidateAccount, findCandidateByPhone, loadTracks } = await import(
   '../admin-app/public/admin-core.js'
 );
 
@@ -67,8 +83,23 @@ const TRACK_ID = 'activation-test-track';
 let testEnv;
 let adminApp;
 let adminDb;
+let adminAuth;
+let provisioningApp;
+let provisioningAuth;
 
 before(async () => {
+  // See header comment: this is the only test file left, so a full wipe up
+  // front is safe and makes repeated `npm test` runs against one
+  // long-running emulator session idempotent for this file's fixed
+  // phone-number literals.
+  await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT_ID}/accounts`, {
+    method: 'DELETE',
+  });
+  await fetch(
+    `http://127.0.0.1:8080/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
+    { method: 'DELETE' }
+  );
+
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
     firestore: {
@@ -80,10 +111,11 @@ before(async () => {
 
   adminApp = initAdminApp({ projectId: PROJECT_ID }, 'activation-test-admin');
   adminDb = getAdminFirestore(adminApp);
+  adminAuth = getAdminAuth(adminApp);
 
-  // Track existence isn't checked by the `update` rule under test (only by
-  // the `create` rule Story 1.1 already covers), but status.js/admin.js
-  // both read tracks/{trackId} for display, so seed one for realism.
+  // Track existence is checked by the create rule under test; status.js/
+  // admin.js also both read tracks/{trackId} for display, so seed one for
+  // realism (the clear above wipes anything `npm run seed` may have left).
   await adminDb.collection('tracks').doc(TRACK_ID).set(
     {
       name: { ar: 'مسار اختبار', fr: 'Piste de test' },
@@ -92,32 +124,28 @@ before(async () => {
     },
     { merge: true }
   );
+
+  // A real client Auth instance, connected to the Auth emulator, standing in
+  // for admin-app's throwaway secondary "candidate-provisioning" app
+  // instance (AD-15). createCandidateAccount's createUserWithEmailAndPassword
+  // call needs a genuine Firebase Auth client — rules-unit-testing's
+  // authenticatedContext() only fabricates Firestore token claims, it never
+  // creates a real Auth user.
+  provisioningApp = initClientApp(
+    { apiKey: 'test-api-key', projectId: PROJECT_ID },
+    'activation-test-provisioning'
+  );
+  provisioningAuth = getClientAuth(provisioningApp);
+  connectAuthEmulator(provisioningAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
 });
 
 after(async () => {
   await testEnv.cleanup();
   await deleteAdminApp(adminApp);
+  await deleteClientApp(provisioningApp);
 });
 
-/** Seeds candidates/{uid} + candidates/{uid}/activations/{TRACK_ID} directly via the Admin SDK (bypasses rules), matching what Story 1.1's registration flow would have produced. */
-async function seedPendingCandidate(uid, phone) {
-  await adminDb.collection('candidates').doc(uid).set({
-    phone,
-    createdAt: Timestamp.now(),
-  });
-  await adminDb
-    .collection('candidates')
-    .doc(uid)
-    .collection('activations')
-    .doc(TRACK_ID)
-    .set({
-      trackId: TRACK_ID,
-      status: 'pending',
-      createdAt: Timestamp.now(),
-    });
-}
-
-/** Seeds candidates/{uid} already Active for TRACK_ID, directly via the Admin SDK (bypasses rules). */
+/** Seeds candidates/{uid} already Active for TRACK_ID, directly via the Admin SDK (bypasses rules) — the fixture shape every legitimate activations/{trackId} document has from the moment it's created (spec-1-1-1-3: active or not at all). */
 async function seedActiveCandidate(uid, phone, { accessWindowEnd, attemptCreditsRemaining } = {}) {
   await adminDb.collection('candidates').doc(uid).set({
     phone,
@@ -139,68 +167,340 @@ async function readActivationAdmin(uid) {
   return snap.data();
 }
 
-describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
-  describe('admin activates a Pending candidate', () => {
-    it('succeeds: status -> active, accessWindowEnd and attemptCreditsRemaining set, immediately visible to the candidate', async () => {
-      const uid = 'activation-admin-success-uid';
-      await seedPendingCandidate(uid, '22220000001');
-
-      const adminCtxDb = testEnv.authenticatedContext('activation-admin-1', { admin: true }).firestore();
+describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)', () => {
+  describe('happy path (through the real createCandidateAccount)', () => {
+    it('creates the Auth account (alias email + generated password), the candidate profile, and an already-active activation with the fields set', async () => {
+      const phone = '22221000001';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-admin-1', { admin: true }).firestore();
       const accessWindowEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-      await assertSucceeds(
-        activateCandidate({
+      const result = await createCandidateAccount({
+        provisioningAuth,
+        db: adminCtxDb,
+        phone,
+        trackId: TRACK_ID,
+        accessWindowEnd,
+        attemptCreditsRemaining: 5,
+      });
+
+      assert.ok(result.uid);
+      assert.equal(result.phone, phone);
+      assert.match(result.password, /^\d{8}$/, 'a system-generated password should be returned');
+
+      const profileSnap = await adminDb.collection('candidates').doc(result.uid).get();
+      assert.equal(profileSnap.exists, true);
+      assert.equal(profileSnap.data().phone, phone);
+
+      const stored = await readActivationAdmin(result.uid);
+      assert.equal(stored.status, 'active');
+      assert.equal(stored.attemptCreditsRemaining, 5);
+      assert.ok(stored.accessWindowEnd, 'accessWindowEnd should be set');
+
+      // "the candidate can immediately log in and start Attempts" — sign in
+      // for real, on the same alias-email bridge (AD-11), with the exact
+      // password createCandidateAccount returned.
+      const aliasEmail = buildAliasEmail(phone);
+      const signInResult = await signInWithEmailAndPassword(provisioningAuth, aliasEmail, result.password);
+      assert.equal(signInResult.user.uid, result.uid);
+      await signOut(provisioningAuth);
+    });
+  });
+
+  describe('neither limit supplied', () => {
+    it('rejects the call before any Auth or Firestore write, matching activateCandidate\'s own guard', async () => {
+      const phone = '22221000002';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-admin-2', { admin: true }).firestore();
+
+      await assert.rejects(
+        () => createCandidateAccount({ provisioningAuth, db: adminCtxDb, phone, trackId: TRACK_ID }),
+        /requires at least one of accessWindowEnd or attemptCreditsRemaining/
+      );
+
+      await assert.rejects(() => adminAuth.getUserByEmail(buildAliasEmail(phone)));
+    });
+  });
+
+  describe('duplicate phone', () => {
+    it('rejects a second creation attempt with an already-registered phone, before any Firestore write, with no duplicate Auth account or documents', async () => {
+      const phone = '22221000003';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-admin-3', { admin: true }).firestore();
+
+      const first = await createCandidateAccount({
+        provisioningAuth,
+        db: adminCtxDb,
+        phone,
+        trackId: TRACK_ID,
+        attemptCreditsRemaining: 3,
+      });
+
+      await assert.rejects(
+        () =>
+          createCandidateAccount({
+            provisioningAuth,
+            db: adminCtxDb,
+            phone,
+            trackId: TRACK_ID,
+            attemptCreditsRemaining: 1,
+          }),
+        (error) => {
+          assert.equal(error.code, 'auth/email-already-in-use');
+          return true;
+        }
+      );
+
+      const aliasEmail = buildAliasEmail(phone);
+      const { users } = await adminAuth.listUsers();
+      const matchingAccounts = users.filter((user) => user.email === aliasEmail);
+      assert.equal(matchingAccounts.length, 1, 'exactly one Auth account should exist for this phone');
+      assert.equal(matchingAccounts[0].uid, first.uid);
+
+      const stored = await readActivationAdmin(first.uid);
+      assert.equal(stored.attemptCreditsRemaining, 3, 'the original candidate is unaffected by the rejected duplicate attempt');
+    });
+  });
+
+  describe("AD-15: the admin's own primary session is unaffected", () => {
+    it('leaves an already-signed-in admin session on the primary app instance untouched by creating a Candidate', async () => {
+      const adminEmail = 'fr1-admin-session@example.com';
+      const adminPassword = 'admin-primary-password-1';
+      await adminAuth.createUser({ email: adminEmail, password: adminPassword });
+
+      const primaryApp = initClientApp(
+        { apiKey: 'test-api-key', projectId: PROJECT_ID },
+        'activation-test-admin-primary'
+      );
+      const primaryAuth = getClientAuth(primaryApp);
+      connectAuthEmulator(primaryAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+
+      try {
+        await signInWithEmailAndPassword(primaryAuth, adminEmail, adminPassword);
+        const adminUidBefore = primaryAuth.currentUser.uid;
+
+        const adminCtxDb = testEnv.authenticatedContext('fr1-admin-4', { admin: true }).firestore();
+        await createCandidateAccount({
+          provisioningAuth,
           db: adminCtxDb,
-          uid,
+          phone: '22221000004',
           trackId: TRACK_ID,
-          accessWindowEnd,
-          attemptCreditsRemaining: 5,
+          attemptCreditsRemaining: 2,
+        });
+
+        assert.ok(primaryAuth.currentUser, "the admin's primary session should still be signed in");
+        assert.equal(
+          primaryAuth.currentUser.uid,
+          adminUidBefore,
+          "creating a Candidate via the secondary provisioning app instance must not change the admin's own signed-in user"
+        );
+      } finally {
+        await deleteClientApp(primaryApp);
+      }
+    });
+  });
+
+  describe('Firestore Rules: the new admin-only create rule (AD-13)', () => {
+    it('allows the admin to create a well-formed candidates/{uid} + active activations/{trackId} pair directly', async () => {
+      const uid = 'fr1-rules-admin-create-uid';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-1', { admin: true }).firestore();
+
+      await assertSucceeds(
+        setDoc(doc(adminCtxDb, 'candidates', uid), { phone: '22221000005', createdAt: serverTimestamp() })
+      );
+      await assertSucceeds(
+        setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
+          trackId: TRACK_ID,
+          status: 'active',
+          createdAt: serverTimestamp(),
         })
       );
 
       const stored = await readActivationAdmin(uid);
       assert.equal(stored.status, 'active');
-      assert.equal(stored.attemptCreditsRemaining, 5);
-      assert.ok(stored.accessWindowEnd, 'accessWindowEnd should be set');
-
-      // "the write succeeds and is immediately visible to that Candidate" —
-      // no re-login, no admin SDK: the owner's own client context reads it
-      // straight back through the real status-core.js code path.
-      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
-      const activations = await loadCandidateActivations(ownerCtxDb, uid);
-      const mine = activations.find((a) => a.trackId === TRACK_ID);
-      assert.ok(mine, 'candidate should see their own updated activation');
-      assert.equal(mine.status, 'active');
-      assert.equal(mine.attemptCreditsRemaining, 5);
     });
 
-    it('can set an Access Window only, Attempt Credits only, or both (independently)', async () => {
-      const uid = 'activation-admin-independent-uid';
-      await seedPendingCandidate(uid, '22220000002');
-      const adminCtxDb = testEnv.authenticatedContext('activation-admin-2', { admin: true }).firestore();
+    it('denies a non-admin candidate creating their own candidates/{uid} document', async () => {
+      const uid = 'fr1-rules-owner-create-denied-uid';
+      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
+
+      await assertFails(
+        setDoc(doc(ownerCtxDb, 'candidates', uid), { phone: '22221000006', createdAt: serverTimestamp() })
+      );
+
+      const profileSnap = await adminDb.collection('candidates').doc(uid).get();
+      assert.equal(profileSnap.exists, false);
+    });
+
+    it('denies a non-admin candidate creating their own activations/{trackId} document', async () => {
+      const uid = 'fr1-rules-owner-activation-create-denied-uid';
+      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
+
+      await assertFails(
+        setDoc(doc(ownerCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
+          trackId: TRACK_ID,
+          status: 'active',
+          createdAt: serverTimestamp(),
+        })
+      );
+    });
+
+    it("denies an admin create with any status other than 'active'", async () => {
+      const uid = 'fr1-rules-admin-badstatus-uid';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-2', { admin: true }).firestore();
+      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000007', createdAt: Timestamp.now() });
+
+      await assertFails(
+        setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
+          trackId: TRACK_ID,
+          status: 'pending',
+          createdAt: serverTimestamp(),
+        })
+      );
+    });
+  });
+
+  describe('Firestore Rules: the admin-only create rule accepts optional limits at creation time', () => {
+    it('allows an admin create that also sets accessWindowEnd and attemptCreditsRemaining directly (single-batch createCandidateAccount)', async () => {
+      const uid = 'fr1-rules-admin-create-with-limits-uid';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-3', { admin: true }).firestore();
+      const accessWindowEnd = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
 
       await assertSucceeds(
-        activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID, attemptCreditsRemaining: 3 })
+        setDoc(doc(adminCtxDb, 'candidates', uid), { phone: '22221000013', createdAt: serverTimestamp() })
+      );
+      await assertSucceeds(
+        setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
+          trackId: TRACK_ID,
+          status: 'active',
+          createdAt: serverTimestamp(),
+          accessWindowEnd: ClientTimestamp.fromDate(accessWindowEnd),
+          attemptCreditsRemaining: 8,
+        })
       );
 
       const stored = await readActivationAdmin(uid);
       assert.equal(stored.status, 'active');
-      assert.equal(stored.attemptCreditsRemaining, 3);
-      assert.equal('accessWindowEnd' in stored, false, 'accessWindowEnd should be untouched when omitted');
+      assert.equal(stored.attemptCreditsRemaining, 8);
+      assert.ok(stored.accessWindowEnd);
     });
 
-    it('activateCandidate itself rejects a call that sets neither field, before any Firestore write', async () => {
-      const uid = 'activation-admin-neither-uid';
-      await seedPendingCandidate(uid, '22220000012');
-      const adminCtxDb = testEnv.authenticatedContext('activation-admin-neither', { admin: true }).firestore();
+    it('denies an admin create with a negative attemptCreditsRemaining', async () => {
+      const uid = 'fr1-rules-admin-create-negativecredits-uid';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-4', { admin: true }).firestore();
+      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000014', createdAt: Timestamp.now() });
 
-      await assert.rejects(
-        () => activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID }),
-        /requires at least one of accessWindowEnd or attemptCreditsRemaining/
+      await assertFails(
+        setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
+          trackId: TRACK_ID,
+          status: 'active',
+          createdAt: serverTimestamp(),
+          attemptCreditsRemaining: -1,
+        })
       );
+    });
+
+    it('denies an admin create with a non-timestamp accessWindowEnd', async () => {
+      const uid = 'fr1-rules-admin-create-badwindow-uid';
+      const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-5', { admin: true }).firestore();
+      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000015', createdAt: Timestamp.now() });
+
+      await assertFails(
+        setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
+          trackId: TRACK_ID,
+          status: 'active',
+          createdAt: serverTimestamp(),
+          accessWindowEnd: '2099-01-01',
+        })
+      );
+    });
+  });
+});
+
+describe('admin loads Tracks (Create Candidate / top-up Track selects)', () => {
+  it('returns both published and unpublished Tracks (admin is trusted, unlike the retired candidate-facing catalog filter)', async () => {
+    const publishedId = 'load-tracks-published';
+    const unpublishedId = 'load-tracks-unpublished';
+    await adminDb.collection('tracks').doc(publishedId).set({
+      name: { ar: 'مسار منشور', fr: 'Piste publiée' },
+      published: true,
+      createdAt: Timestamp.now(),
+    });
+    await adminDb.collection('tracks').doc(unpublishedId).set({
+      name: { ar: 'مسار غير منشور', fr: 'Piste non publiée' },
+      published: false,
+      createdAt: Timestamp.now(),
+    });
+
+    const adminCtxDb = testEnv.authenticatedContext('load-tracks-admin', { admin: true }).firestore();
+    const tracks = await loadTracks(adminCtxDb);
+    const ids = tracks.map((t) => t.id);
+
+    assert.ok(ids.includes(publishedId), 'published Track should be included');
+    assert.ok(ids.includes(unpublishedId), 'unpublished Track should also be included');
+  });
+});
+
+describe('candidate-app and admin-app alias.js copies stay in sync (AD-7, AD-11)', () => {
+  it('buildAliasEmail and normalizePhone produce identical output from both hand-maintained copies', () => {
+    const samplePhones = [
+      '22212345678',
+      '+222 12 34 56 78',
+      '222-12-34-56-78',
+      '(222) 12345678',
+      '00000000',
+      '999999999999',
+    ];
+
+    for (const phone of samplePhones) {
+      assert.equal(
+        candidateAlias.normalizePhone(phone),
+        adminAlias.normalizePhone(phone),
+        `normalizePhone diverged for input "${phone}"`
+      );
+      assert.equal(
+        candidateAlias.buildAliasEmail(phone),
+        adminAlias.buildAliasEmail(phone),
+        `buildAliasEmail diverged for input "${phone}"`
+      );
+    }
+
+    // Both copies should also agree on rejecting the same implausible input.
+    assert.throws(() => candidateAlias.buildAliasEmail('123'), /invalid-phone/);
+    assert.throws(() => adminAlias.buildAliasEmail('123'), /invalid-phone/);
+  });
+});
+
+describe('FR-3 Admin Manages an Existing Candidate\'s Access (AD-13)', () => {
+  describe('admin sets Access Window / Attempt Credits at Candidate creation (independently, per epics.md)', () => {
+    it('creates the activation with Attempt Credits only when only that is supplied', async () => {
+      const adminCtxDb = testEnv.authenticatedContext('create-independent-credits-admin', { admin: true }).firestore();
+      const { uid } = await createCandidateAccount({
+        provisioningAuth,
+        db: adminCtxDb,
+        phone: '22221000008',
+        trackId: TRACK_ID,
+        attemptCreditsRemaining: 4,
+      });
 
       const stored = await readActivationAdmin(uid);
-      assert.equal(stored.status, 'pending', 'no document change should occur');
+      assert.equal(stored.status, 'active');
+      assert.equal(stored.attemptCreditsRemaining, 4);
+      assert.equal('accessWindowEnd' in stored, false, 'accessWindowEnd should be absent when omitted');
+    });
+
+    it('creates the activation with an Access Window only when only that is supplied', async () => {
+      const adminCtxDb = testEnv.authenticatedContext('create-independent-window-admin', { admin: true }).firestore();
+      const accessWindowEnd = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+      const { uid } = await createCandidateAccount({
+        provisioningAuth,
+        db: adminCtxDb,
+        phone: '22221000009',
+        trackId: TRACK_ID,
+        accessWindowEnd,
+      });
+
+      const stored = await readActivationAdmin(uid);
+      assert.equal(stored.status, 'active');
+      assert.ok(stored.accessWindowEnd);
+      assert.equal('attemptCreditsRemaining' in stored, false, 'attemptCreditsRemaining should be absent when omitted');
     });
   });
 
@@ -236,10 +536,26 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
     });
   });
 
+  describe("activateCandidate's own guard (shared by creation and top-up)", () => {
+    it('rejects a call that sets neither field, before any Firestore write', async () => {
+      const uid = 'activation-admin-neither-uid';
+      await seedActiveCandidate(uid, '22220000012');
+      const adminCtxDb = testEnv.authenticatedContext('activation-admin-neither', { admin: true }).firestore();
+
+      await assert.rejects(
+        () => activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID }),
+        /requires at least one of accessWindowEnd or attemptCreditsRemaining/
+      );
+
+      const stored = await readActivationAdmin(uid);
+      assert.equal(stored.status, 'active', 'no document change should occur');
+    });
+  });
+
   describe('non-admin attempts activation write', () => {
     it('denies the owning candidate writing their own accessWindowEnd/attemptCreditsRemaining', async () => {
       const uid = 'activation-owner-denied-uid';
-      await seedPendingCandidate(uid, '22220000003');
+      await seedActiveCandidate(uid, '22220000003');
       const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
 
       await assertFails(
@@ -247,13 +563,12 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
       );
 
       const stored = await readActivationAdmin(uid);
-      assert.equal(stored.status, 'pending', 'no document change should occur');
       assert.equal('attemptCreditsRemaining' in stored, false);
     });
 
     it("denies a different authenticated candidate writing another candidate's activation", async () => {
       const victimUid = 'activation-victim-uid';
-      await seedPendingCandidate(victimUid, '22220000004');
+      await seedActiveCandidate(victimUid, '22220000004');
       const attackerCtxDb = testEnv.authenticatedContext('activation-attacker-uid').firestore();
 
       await assertFails(
@@ -266,14 +581,14 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
       );
 
       const stored = await readActivationAdmin(victimUid);
-      assert.equal(stored.status, 'pending');
+      assert.equal('attemptCreditsRemaining' in stored, false);
     });
   });
 
   describe('admin-write-only allow-list boundaries', () => {
     it('denies an admin update that also touches an unrelated field', async () => {
       const uid = 'activation-admin-badfield-uid';
-      await seedPendingCandidate(uid, '22220000005');
+      await seedActiveCandidate(uid, '22220000005');
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-3', { admin: true }).firestore();
 
       await assertFails(
@@ -285,9 +600,9 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
       );
     });
 
-    it('denies an admin flipping status to anything other than pending -> active', async () => {
+    it('denies an admin flipping status to anything other than staying the same', async () => {
       const uid = 'activation-admin-badstatus-uid';
-      await seedPendingCandidate(uid, '22220000006');
+      await seedActiveCandidate(uid, '22220000006');
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-4', { admin: true }).firestore();
 
       await assertFails(
@@ -299,23 +614,9 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
       );
     });
 
-    it('has no admin create path — only update on an already-existing Pending document', async () => {
-      const uid = 'activation-admin-nocreate-uid';
-      await adminDb.collection('candidates').doc(uid).set({ phone: '22220000007', createdAt: Timestamp.now() });
-      const adminCtxDb = testEnv.authenticatedContext('activation-admin-5', { admin: true }).firestore();
-
-      await assertFails(
-        setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
-          trackId: TRACK_ID,
-          status: 'active',
-          createdAt: new Date(),
-        })
-      );
-    });
-
     it('denies a negative attemptCreditsRemaining', async () => {
       const uid = 'activation-admin-negativecredits-uid';
-      await seedPendingCandidate(uid, '22220000015');
+      await seedActiveCandidate(uid, '22220000015');
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-6', { admin: true }).firestore();
 
       await assertFails(
@@ -328,7 +629,7 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
 
     it('denies a non-timestamp accessWindowEnd', async () => {
       const uid = 'activation-admin-badwindow-uid';
-      await seedPendingCandidate(uid, '22220000016');
+      await seedActiveCandidate(uid, '22220000016');
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-7', { admin: true }).firestore();
 
       await assertFails(
@@ -367,18 +668,18 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
 
     it('denies the admin deleting an activations document', async () => {
       const uid = 'activation-admin-delete-denied-uid';
-      await seedPendingCandidate(uid, '22220000018');
+      await seedActiveCandidate(uid, '22220000018');
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-9', { admin: true }).firestore();
 
       await assertFails(deleteDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID)));
 
       const stored = await readActivationAdmin(uid);
-      assert.equal(stored.status, 'pending');
+      assert.equal(stored.status, 'active');
     });
 
     it('denies the admin updating a candidates/{uid} profile document', async () => {
       const uid = 'activation-admin-profile-denied-uid';
-      await seedPendingCandidate(uid, '22220000019');
+      await seedActiveCandidate(uid, '22220000019');
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-10', { admin: true }).firestore();
 
       await assertFails(
@@ -390,46 +691,34 @@ describe('FR-3 Admin Payment Review & Activation (AD-13)', () => {
     });
   });
 
-  describe('admin lists pending payments', () => {
-    it('renders each Pending Candidate-Track pair with its phone number, via the real collectionGroup query', async () => {
-      const uidA = 'activation-list-a-uid';
-      const uidB = 'activation-list-b-uid';
-      await seedPendingCandidate(uidA, '22220000008');
-      await seedPendingCandidate(uidB, '22220000009');
+  describe('admin looks up an existing Candidate by phone (top-up flow)', () => {
+    it('finds a created candidate by exact phone match', async () => {
+      const adminCtxDb = testEnv.authenticatedContext('lookup-admin-1', { admin: true }).firestore();
+      const phone = '22221000012';
+      const { uid } = await createCandidateAccount({
+        provisioningAuth,
+        db: adminCtxDb,
+        phone,
+        trackId: TRACK_ID,
+        attemptCreditsRemaining: 2,
+      });
 
-      const adminCtxDb = testEnv.authenticatedContext('activation-admin-list', { admin: true }).firestore();
-      const pending = await loadPendingActivations(adminCtxDb);
-      const relevant = pending.filter((row) => row.trackId === TRACK_ID && [uidA, uidB].includes(row.uid));
-
-      assert.equal(relevant.length, 2, 'both seeded pending rows should be present');
-      const byUid = Object.fromEntries(relevant.map((row) => [row.uid, row]));
-      assert.equal(byUid[uidA].phone, '22220000008');
-      assert.equal(byUid[uidB].phone, '22220000009');
-      assert.equal(byUid[uidA].status, 'pending');
-      // Story 1.2 (payment reference submission) isn't built yet — no
-      // activation doc has this field, so it must surface as null rather
-      // than throwing or fabricating a value.
-      assert.equal(byUid[uidA].paymentReference, null);
+      const found = await findCandidateByPhone(adminCtxDb, phone);
+      assert.ok(found);
+      assert.equal(found.uid, uid);
+      assert.equal(found.phone, phone);
     });
 
-    it('an activated candidate no longer appears in the pending list', async () => {
-      const uid = 'activation-list-activated-uid';
-      await seedPendingCandidate(uid, '22220000010');
-      const adminCtxDb = testEnv.authenticatedContext('activation-admin-list-2', { admin: true }).firestore();
-
-      await activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID, attemptCreditsRemaining: 1 });
-
-      const pending = await loadPendingActivations(adminCtxDb);
-      assert.equal(
-        pending.some((row) => row.uid === uid && row.trackId === TRACK_ID),
-        false
-      );
+    it('returns null for an unknown phone number', async () => {
+      const adminCtxDb = testEnv.authenticatedContext('lookup-admin-2', { admin: true }).firestore();
+      const found = await findCandidateByPhone(adminCtxDb, '22229999999');
+      assert.equal(found, null);
     });
 
-    it('denies a non-admin candidate from running the same collection-group query', async () => {
-      const candidateCtxDb = testEnv.authenticatedContext('activation-list-nonadmin-uid').firestore();
+    it('denies a non-admin candidate from querying the candidates collection by phone', async () => {
+      const nonAdminCtxDb = testEnv.authenticatedContext('lookup-nonadmin-uid').firestore();
       await assertFails(
-        getDocs(query(collectionGroup(candidateCtxDb, 'activations'), where('status', '==', 'pending')))
+        getDocs(query(collection(nonAdminCtxDb, 'candidates'), where('phone', '==', '22221000012')))
       );
     });
   });
@@ -494,23 +783,36 @@ describe('FR-4 Candidate Views Own Activation Status', () => {
     });
   });
 
-  describe('candidate reads their own status, still Pending', () => {
-    it('shows Pending before any admin activation write', async () => {
-      const uid = 'activation-status-pending-uid';
-      await seedPendingCandidate(uid, '22220000011');
-      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
+  describe('candidate reads their own status immediately after admin creation — Active, never Pending', () => {
+    it('shows Active as soon as the admin creates the account, with no Pending state ever rendered', async () => {
+      const adminCtxDb = testEnv.authenticatedContext('fr4-create-admin', { admin: true }).firestore();
+      const { uid } = await createCandidateAccount({
+        provisioningAuth,
+        db: adminCtxDb,
+        phone: '22221000010',
+        trackId: TRACK_ID,
+        attemptCreditsRemaining: 6,
+      });
 
+      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
       const activations = await loadCandidateActivations(ownerCtxDb, uid);
       const mine = activations.find((a) => a.trackId === TRACK_ID);
-      assert.ok(mine);
-      assert.equal(classifyActivation(mine).state, 'pending');
+      assert.ok(mine, 'candidate should see their own activation immediately after creation');
+      assert.equal(classifyActivation(mine).state, 'active');
     });
   });
 
   describe('real-time updates via onSnapshot (the code path status.js\'s watchActivations actually runs)', () => {
-    it('reflects an admin activation write through mapActivationDoc without a manual refetch', async () => {
-      const uid = 'activation-realtime-uid';
-      await seedPendingCandidate(uid, '22220000020');
+    it('reflects an admin top-up write through mapActivationDoc without a manual refetch', async () => {
+      const adminCtxDb = testEnv.authenticatedContext('fr4-realtime-admin', { admin: true }).firestore();
+      const { uid } = await createCandidateAccount({
+        provisioningAuth,
+        db: adminCtxDb,
+        phone: '22221000011',
+        trackId: TRACK_ID,
+        attemptCreditsRemaining: 1,
+      });
+
       const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
 
       const snapshots = [];
@@ -521,9 +823,9 @@ describe('FR-4 Candidate Views Own Activation Status', () => {
 
       // Mirrors status.js's watchActivations exactly: onSnapshot on the
       // candidate's own activations collection, mapped via the shared
-      // mapActivationDoc — this is the real production code path (not the
-      // one-shot loadCandidateActivations/getDocs path), which previously
-      // had zero test coverage of its own.
+      // mapActivationDoc — this is the real production code path (not a
+      // one-shot getDocs), which previously had zero test coverage of its
+      // own.
       const unsubscribe = onSnapshot(collection(ownerCtxDb, 'candidates', uid, 'activations'), (snapshot) => {
         snapshots.push(snapshot.docs.map(mapActivationDoc));
         resolveNext();
@@ -532,18 +834,18 @@ describe('FR-4 Candidate Views Own Activation Status', () => {
       try {
         await nextSnapshotPromise;
         const first = snapshots[0].find((a) => a.trackId === TRACK_ID);
-        assert.ok(first, 'initial snapshot should include the seeded activation');
-        assert.equal(first.status, 'pending');
+        assert.ok(first, 'initial snapshot should include the just-created activation');
+        assert.equal(first.status, 'active');
+        assert.equal(first.attemptCreditsRemaining, 1);
 
         nextSnapshotPromise = new Promise((resolve) => {
           resolveNext = resolve;
         });
-        const adminCtxDb = testEnv.authenticatedContext('activation-admin-realtime', { admin: true }).firestore();
         await activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID, attemptCreditsRemaining: 7 });
 
         await nextSnapshotPromise;
         const latest = snapshots[snapshots.length - 1].find((a) => a.trackId === TRACK_ID);
-        assert.ok(latest, 'post-activation snapshot should still include the activation');
+        assert.ok(latest, 'post-top-up snapshot should still include the activation');
         assert.equal(latest.status, 'active');
         assert.equal(latest.attemptCreditsRemaining, 7);
       } finally {
