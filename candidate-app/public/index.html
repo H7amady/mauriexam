@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>التسجيل - Mauriexam</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a1a2e;
+      --muted: #5a5a72;
+      --border: #d6d6e0;
+      --accent: #1e5fbf;
+      --accent-ink: #ffffff;
+      --error: #b3261e;
+      --error-bg: #fbe9e7;
+      --success: #1b5e20;
+      --success-bg: #e6f4ea;
+      --bg: #f5f6fa;
+      --card-bg: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 26rem;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 0.25rem;
+    }
+
+    p.subtitle {
+      color: var(--muted);
+      margin: 0 0 1.5rem;
+      font-size: 0.95rem;
+    }
+
+    form {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      margin-bottom: 0.35rem;
+      color: var(--ink);
+    }
+
+    input,
+    select {
+      width: 100%;
+      font-size: 1rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      min-height: 3rem; /* mobile touch target */
+    }
+
+    input:focus,
+    select:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    button {
+      margin-top: 0.25rem;
+      min-height: 3rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: -0.5rem;
+    }
+
+    .message {
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    .message.error {
+      background: var(--error-bg);
+      color: var(--error);
+    }
+
+    .message.success {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>إنشاء حساب مترشح</h1>
+    <p class="subtitle">أدخل رقم هاتفك وكلمة مرور واختر المسار الذي تستعد له.</p>
+
+    <form id="register-form" novalidate>
+      <div id="form-error" class="message error" role="alert" hidden></div>
+      <div id="form-success" class="message success" role="status" hidden></div>
+
+      <div>
+        <label for="phone">رقم الهاتف</label>
+        <input
+          id="phone"
+          name="phone"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          placeholder="22212345678"
+          required
+        />
+      </div>
+
+      <div>
+        <label for="password">كلمة المرور</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          required
+        />
+        <p class="hint">6 أحرف على الأقل.</p>
+      </div>
+
+      <div>
+        <label for="track">المسار</label>
+        <select id="track" name="track" required>
+          <option value="" disabled selected>...جارٍ التحميل</option>
+        </select>
+      </div>
+
+      <button id="submit-button" type="submit">تسجيل</button>
+    </form>
+  </main>
+
+  <!--
+    Import map (AD-8: no bundler) — maps the bare specifiers the Firebase
+    npm package also exposes ("firebase/app", "firebase/auth",
+    "firebase/firestore") to the equivalent gstatic.com CDN builds, so
+    firebase-config.js / register.js / registration-core.js can use the same
+    bare imports in the browser as test/registration.test.mjs uses in Node
+    (resolved there via node_modules instead). Must appear before any
+    module script that uses these specifiers.
+  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+      }
+    }
+  </script>
+  <script type="module" src="./register.js"></script>
+</body>
+</html>

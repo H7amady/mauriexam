@@ -1,0 +1,18 @@
+{
+  "name": "mauriexam",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Exam Simulator (Mauritania Civil-Service Competitions) - project root scripts and infra config.",
+  "scripts": {
+    "emulators": "firebase emulators:start --only auth,firestore,hosting",
+    "seed": "node scripts/seed-emulator.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.0.0",
+    "firebase-admin": "^14.3.0",
+    "firebase-tools": "^15.26.0"
+  }
+}

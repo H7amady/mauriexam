@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "demo-mauriexam"
+  },
+  "targets": {
+    "demo-mauriexam": {
+      "hosting": {
+        "candidate": [
+          "mauriexam-candidate"
+        ]
+      }
+    }
+  }
+}

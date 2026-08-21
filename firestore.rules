@@ -1,0 +1,80 @@
+rules_version = '2';
+
+// Story 1.1 baseline rules — shared infrastructure for the whole project.
+// Future stories (Epic 1.2-1.4, Epic 2, Epic 3) extend this file; do not
+// fork a parallel rules file.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // tracks/{trackId} — public read (candidate app needs the dropdown/catalog
+    // without being signed in yet); writes are out of scope for this story
+    // (Epic 2 admin authoring / AD-10 will gate these behind the admin claim).
+    match /tracks/{trackId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // candidates/{uid} — the candidate's own profile document.
+    // Owner read/write only; a candidate can never read or write another
+    // candidate's document, authenticated or not.
+    match /candidates/{uid} {
+      allow read: if isOwner(uid);
+
+      // Registration creates exactly this shape: real phone number + a
+      // server-set creation timestamp. No activation/status fields live on
+      // this document (those are AD-13 admin-write-only concerns, handled
+      // under the activations subcollection below).
+      //
+      // The phone field must match the alias email (AD-11) that
+      // authenticated this request, so a signed-in candidate can't write an
+      // arbitrary phone value unrelated to the one that created their
+      // account; createdAt must be the server's own commit time, not a
+      // client-supplied value; phone is capped at 20 chars (well above any
+      // real phone number length) as a sanity bound.
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['phone', 'createdAt'])
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() > 0
+        && request.resource.data.phone.size() <= 20
+        && request.auth.token.email == request.resource.data.phone + '@candidates.mauriexam.internal'
+        && request.resource.data.createdAt == request.time;
+
+      // No self-update/delete of the profile in this story.
+      allow update: if false;
+      allow delete: if false;
+
+      // candidates/{uid}/activations/{trackId} — one doc per Track a
+      // candidate has registered interest in. A candidate may create their
+      // own Pending entry only; every other status/field mutation (payment
+      // reference, admin activation fields per AD-13) is deferred to later
+      // stories and denied here by default.
+      match /activations/{trackId} {
+        allow read: if isOwner(uid);
+
+        // trackId must also match the path segment (an internally
+        // consistent doc) and reference a Track that actually exists —
+        // closing the gap the spec's I/O matrix explicitly deferred to a
+        // future story is now moot since it's cheap to check here.
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['trackId', 'status', 'createdAt'])
+          && request.resource.data.trackId is string
+          && request.resource.data.trackId.size() > 0
+          && request.resource.data.trackId == trackId
+          && exists(/databases/$(database)/documents/tracks/$(trackId))
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

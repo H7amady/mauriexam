@@ -3,7 +3,10 @@ node_modules/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+*.log
 *.env
 .env.local
 serviceAccountKey.json
 _bmad/render/
+_bmad/config.user.toml
+_bmad/custom/*.user.toml
