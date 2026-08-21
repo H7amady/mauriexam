@@ -12,6 +12,15 @@
         "**/.*",
         "**/node_modules/**"
       ]
+    },
+    {
+      "target": "admin",
+      "public": "admin-app/public",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ]
     }
   ],
   "emulators": {

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>حالة التفعيل - Mauriexam</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a1a2e;
+      --muted: #5a5a72;
+      --border: #d6d6e0;
+      --accent: #1e5fbf;
+      --accent-ink: #ffffff;
+      --error: #b3261e;
+      --error-bg: #fbe9e7;
+      --bg: #f5f6fa;
+      --card-bg: #ffffff;
+      --pending-bg: #fff4e0;
+      --pending-ink: #8a5a00;
+      --active-bg: #e6f4ea;
+      --active-ink: #1b5e20;
+      --blocked-bg: #fbe9e7;
+      --blocked-ink: #b3261e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 30rem;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 1rem;
+    }
+
+    form#signin-form {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      margin-bottom: 0.35rem;
+    }
+
+    input {
+      width: 100%;
+      font-size: 1rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-height: 3rem;
+    }
+
+    button {
+      min-height: 3rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      cursor: pointer;
+    }
+
+    .message {
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+      background: var(--error-bg);
+      color: var(--error);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    #sign-out-button {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      min-height: 2.5rem;
+      padding: 0 1rem;
+    }
+
+    .status-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .status-card h2 {
+      font-size: 1.1rem;
+      margin: 0 0 0.5rem;
+    }
+
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+    }
+
+    .badge-pending {
+      background: var(--pending-bg);
+      color: var(--pending-ink);
+    }
+
+    .badge-active {
+      background: var(--active-bg);
+      color: var(--active-ink);
+    }
+
+    .badge-blocked {
+      background: var(--blocked-bg);
+      color: var(--blocked-ink);
+    }
+
+    .detail {
+      margin: 0;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    #status-empty {
+      padding: 1rem;
+      color: var(--muted);
+      background: var(--card-bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>حالة التفعيل</h1>
+
+    <section id="signin-section">
+      <form id="signin-form" novalidate>
+        <div id="signin-error" class="message" role="alert" hidden></div>
+        <div>
+          <label for="signin-phone">رقم الهاتف</label>
+          <input id="signin-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required />
+        </div>
+        <div>
+          <label for="signin-password">كلمة المرور</label>
+          <input id="signin-password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit">تسجيل الدخول</button>
+      </form>
+    </section>
+
+    <section id="status-section" hidden>
+      <div class="top-bar">
+        <span></span>
+        <button id="sign-out-button" type="button">تسجيل الخروج</button>
+      </div>
+      <div id="status-error" class="message" role="alert" hidden></div>
+      <div id="status-empty" hidden>لم تسجل اهتمامك بأي مسار بعد.</div>
+      <div id="status-list"></div>
+    </section>
+  </main>
+
+  <!--
+    Import map (AD-8: no bundler) — identical to index.html's, so
+    status.js / status-core.js / alias.js / firebase-config.js can use the
+    same bare imports in the browser as test/activation.test.mjs uses in
+    Node (resolved there via node_modules instead).
+  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+      }
+    }
+  </script>
+  <script type="module" src="./status.js"></script>
+</body>
+</html>

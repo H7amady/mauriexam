@@ -14,6 +14,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    // Story 1.3/1.4 (AD-13): the admin custom claim, set exactly once,
+    // out-of-band, by scripts/grant-admin-claim.mjs (AD-12) — never by any
+    // in-app path. Nothing here ever grants this claim; it only reads it.
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
     // tracks/{trackId} — public read (candidate app needs the dropdown/catalog
     // without being signed in yet); writes are out of scope for this story
     // (Epic 2 admin authoring / AD-10 will gate these behind the admin claim).
@@ -26,7 +33,12 @@ service cloud.firestore {
     // Owner read/write only; a candidate can never read or write another
     // candidate's document, authenticated or not.
     match /candidates/{uid} {
-      allow read: if isOwner(uid);
+      // Story 1.3: the admin needs to read a candidate's phone number to
+      // render the pending-payments list (FR-3) alongside the activation
+      // doc below. This is read-only — admin write access to this document
+      // is still denied (`allow update: if false` below is unchanged), and
+      // a non-admin candidate still only ever sees their own document.
+      allow read: if isOwner(uid) || isAdmin();
 
       // Registration creates exactly this shape: real phone number + a
       // server-set creation timestamp. No activation/status fields live on
@@ -57,7 +69,14 @@ service cloud.firestore {
       // reference, admin activation fields per AD-13) is deferred to later
       // stories and denied here by default.
       match /activations/{trackId} {
-        allow read: if isOwner(uid);
+        // Story 1.3: the admin needs read access across every candidate's
+        // activations (not just their own) to list every Pending
+        // Candidate-Track pair (FR-3) via a collectionGroup(db, 'activations')
+        // query — collection-group queries are evaluated per-document
+        // against this same rule, so isAdmin() here is what makes that
+        // query legal. A non-admin candidate is unaffected: isOwner(uid)
+        // still denies them read access to anyone else's activation.
+        allow read: if isOwner(uid) || isAdmin();
 
         // trackId must also match the path segment (an internally
         // consistent doc) and reference a Track that actually exists —
@@ -72,9 +91,58 @@ service cloud.firestore {
           && request.resource.data.status == 'pending'
           && request.resource.data.createdAt == request.time;
 
-        allow update: if false;
+        // Story 1.3 (AD-13, AD-10): activation fields are admin-write-only,
+        // never inherited from `isOwner(uid)` — the owner has no update
+        // path here at all, admin or not, so a Candidate can never
+        // self-write accessWindowEnd/attemptCreditsRemaining even on their
+        // own document. This is a second, independent `allow update` (rules
+        // OR together), not a replacement of an owner path, because no
+        // owner update path exists or should exist.
+        //
+        // An explicit allow-list (AD-4's pattern) rather than a manual
+        // per-field equality check: only status, accessWindowEnd, and
+        // attemptCreditsRemaining may change; trackId/createdAt are
+        // immutable. status may only move pending -> active (or stay
+        // unchanged, so accessWindowEnd/attemptCreditsRemaining can be
+        // updated independently, e.g. topping up an already-Active
+        // Candidate's credits, per epics.md's "independently" requirement).
+        allow update: if isAdmin()
+          && request.resource.data.trackId == resource.data.trackId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'accessWindowEnd', 'attemptCreditsRemaining'])
+          && (request.resource.data.status == resource.data.status
+            || (resource.data.status == 'pending' && request.resource.data.status == 'active'))
+          && (!('accessWindowEnd' in request.resource.data)
+            || request.resource.data.accessWindowEnd is timestamp)
+          && (!('attemptCreditsRemaining' in request.resource.data)
+            || (request.resource.data.attemptCreditsRemaining is int
+              && request.resource.data.attemptCreditsRemaining >= 0))
+          // A field that already existed can't be silently dropped by this
+          // update. updateDoc()'s partial-write semantics already avoid
+          // this in practice, but the rule itself must not depend on which
+          // Firestore SDK method (updateDoc vs. a non-merge set()) a caller
+          // used to reach this same write.
+          && (!('accessWindowEnd' in resource.data) || 'accessWindowEnd' in request.resource.data)
+          && (!('attemptCreditsRemaining' in resource.data) || 'attemptCreditsRemaining' in request.resource.data);
+
         allow delete: if false;
       }
+    }
+
+    // Story 1.3: a collectionGroup(db, 'activations') query (Design Notes)
+    // is how the admin lists every Pending Candidate-Track pair without a
+    // denormalized top-level collection. Firestore only authorizes a
+    // collection-group query against a rule declared with a recursive
+    // wildcard match on the collection name — the fixed-depth match nested
+    // under /candidates/{uid} above governs direct get()/owner-scoped
+    // collection reads, but does not, by itself, authorize the
+    // collection-group form of the query. This block exists solely to make
+    // that query legal for the admin; it grants nothing beyond read, and
+    // nothing beyond isAdmin() (a Candidate's own-document read continues
+    // to go through the isOwner(uid) rule above, which this doesn't touch).
+    match /{path=**}/activations/{trackId} {
+      allow read: if isAdmin();
     }
   }
 }
