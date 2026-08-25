@@ -220,6 +220,19 @@ signinForm.addEventListener('submit', async (event) => {
 
 signOutButton.addEventListener('click', () => signOut(auth));
 
+// Safety net: onAuthStateChanged normally fires within milliseconds, but a
+// Candidate should never be stuck staring at the loading screen forever if
+// it doesn't (a stale cached script from a previous deploy that no longer
+// matches this page, a flaky network, ...) — force it away after a few
+// seconds and fall back to the sign-in form, which is always a safe state
+// to land on regardless of what the real auth status turns out to be.
+setTimeout(() => {
+  if (!loadingScreen.hidden) {
+    loadingScreen.hidden = true;
+    signinSection.hidden = false;
+  }
+}, 6000);
+
 onAuthStateChanged(auth, (user) => {
   // The branded loading screen (index.html) covers the page until Firebase
   // resolves whether a session already exists — without this, a returning
