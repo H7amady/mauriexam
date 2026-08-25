@@ -64,6 +64,20 @@
       flex-shrink: 0;
     }
 
+    .home-link {
+      flex-shrink: 0;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 0.45rem 0.9rem;
+      min-height: 2.5rem;
+      display: flex;
+      align-items: center;
+    }
+
     h1 {
       font-size: 1.15rem;
       margin: 0;
@@ -269,6 +283,7 @@
     <div class="top-bar">
       <img class="logo" src="./logo.png" alt="" />
       <h1 id="track-name">تفاصيل المحاولة</h1>
+      <a class="home-link" href="./index.html">الرئيسية</a>
     </div>
 
     <div id="load-error" class="message" role="alert" hidden></div>
