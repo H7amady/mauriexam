@@ -46,6 +46,22 @@
 // of fixing a broken one. This list is not proven exhaustive; a future
 // pass may find more.
 //
+// A second, unrelated corruption found in the same follow-up review
+// (still 2026-08-25, after a user report that some wording still looked
+// wrong post-fix): a handful of combining diacritics (tanween/damma/kasra
+// etc.) are detached from the base letter they belong to and land, with a
+// stray space, in front of the *next* word instead — e.g. "من ُيتهم"
+// ("who [الديكريتك] is-charged...") instead of the correctly undiacritized
+// "من يتهم". A diacritic can never validly begin a word (it's a combining
+// mark over a preceding base letter), and — since this corpus otherwise
+// writes essentially undiacritized Arabic throughout (of ~1600 diacritics
+// total across both files, only these ~69 are orphaned like this; the
+// rest sit correctly at the end of a handful of accusative words like
+// "دليلاً"/"حاصلاً"/"مجالاً") — the safe fix is simply to delete the
+// orphaned mark rather than guess which neighboring letter it was meant
+// to attach to, matching the plain, diacritic-free style the rest of the
+// text already uses.
+//
 // Usage:
 //   node scripts/fix-arabic-lam-alef.mjs <jsonFile> [--apply]
 // Without --apply: prints counts + a sample of matches (dry run, no write).
@@ -65,6 +81,11 @@ if (!file) {
 const ISOLATED_AL = /(^|[\s،,.؟!:؛"'(«])ال(?=[\s،,.؟!:؛"')»]|$)/gu;
 const ISOLATED_ILAA = /(^|[\s،,.؟!:؛"'(«])إال(?=[\s،,.؟!:؛"')»]|$)/gu;
 const LIGATURE_BOUNDARY = /ا([اأإآ])ل/gu;
+// Any combining diacritic (tanween/damma/kasra/fatha/sukun/shadda, U+064B
+// through U+0652) immediately after whitespace — never valid Arabic, since
+// a diacritic always modifies a preceding base letter within the same
+// word. Deleted outright rather than reattached (see header comment).
+const ORPHANED_DIACRITIC = /(^|\s)[ً-ْ](?=\S)/gu;
 
 // Verified whole-word/substring fixes for the mid-root case (see header
 // comment) — each entry confirmed against standard legal-Arabic
@@ -103,6 +124,11 @@ function fixText(text, samples) {
     samples.ligatureBoundary.push(text);
     return `ال${alefVariant}`;
   });
+  fixed = fixed.replace(ORPHANED_DIACRITIC, (match, before) => {
+    changed = true;
+    samples.orphanedDiacritic.push(text);
+    return before;
+  });
   for (const [bad, good] of KNOWN_WORD_FIXES) {
     if (fixed.includes(bad)) {
       changed = true;
@@ -137,7 +163,7 @@ function walkQuestion(question, samples, stats) {
 }
 
 const data = JSON.parse(readFileSync(file, 'utf8'));
-const samples = { isolatedAl: [], isolatedIlaa: [], ligatureBoundary: [], knownWords: [] };
+const samples = { isolatedAl: [], isolatedIlaa: [], ligatureBoundary: [], orphanedDiacritic: [], knownWords: [] };
 const stats = { fieldsFixed: 0 };
 
 for (const chapter of data.chapters || []) {
@@ -164,6 +190,7 @@ console.log(`Fields with at least one fix: ${stats.fieldsFixed}`);
 console.log(`  isolated "ال" -> "لا": ${samples.isolatedAl.length} matches`);
 console.log(`  isolated "إال" -> "إلا": ${samples.isolatedIlaa.length} matches`);
 console.log(`  ligature-boundary (اال/األ/اإل/اآل) -> (الا/الأ/الإ/الآ): ${samples.ligatureBoundary.length} matches`);
+console.log(`  orphaned diacritic deleted: ${samples.orphanedDiacritic.length} matches`);
 console.log(`  known-word mid-root fixes: ${samples.knownWords.length} matches`);
 
 console.log('\nSample fixes (up to 5 per category):');
