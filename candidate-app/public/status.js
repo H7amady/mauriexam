@@ -15,7 +15,8 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebas
 import { onSnapshot, collection, doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { buildAliasEmail } from './alias.js';
-import { classifyActivation, mapActivationDoc } from './status-core.js';
+import { classifyActivation, mapActivationDoc, loadCompletedAttempts } from './status-core.js';
+import { formatPoints } from './exam-score.js';
 
 const signinSection = document.getElementById('signin-section');
 const signinForm = document.getElementById('signin-form');
@@ -81,7 +82,62 @@ function formatDate(dateValue) {
   return dateValue.toLocaleDateString('ar');
 }
 
-async function renderActivation(activation) {
+function formatScore(score) {
+  const scaled = score?.scaledOutOf20;
+  return typeof scaled === 'number' ? `${formatPoints(scaled)} / 20` : '—';
+}
+
+/**
+ * Renders the "previous tries" history for one Track (Story: attempt
+ * history) — every completed Attempt, newest first, each linking straight
+ * to its own results.html correction view so a Candidate can revisit and
+ * compare scores across attempts. Shown regardless of the Track's current
+ * activation state: a candidate who has since exhausted their credits or
+ * whose access window expired can still look back at what they already did.
+ * Renders nothing at all (not even an empty-state message) when there are
+ * no completed Attempts yet, to keep a first-time card exactly as simple as
+ * before this feature existed.
+ */
+async function renderAttemptHistory(uid, trackId) {
+  let attempts;
+  try {
+    attempts = await loadCompletedAttempts(db, uid, trackId);
+  } catch (error) {
+    console.error('loadCompletedAttempts failed', error);
+    return null;
+  }
+  if (attempts.length === 0) return null;
+
+  const section = document.createElement('div');
+  section.className = 'attempt-history';
+
+  const heading = document.createElement('h3');
+  heading.textContent = 'المحاولات السابقة';
+  section.appendChild(heading);
+
+  attempts.forEach((attempt) => {
+    const row = document.createElement('a');
+    row.className = 'attempt-row';
+    row.href = `./results.html?attempt=${encodeURIComponent(attempt.attemptId)}`;
+
+    const dateEl = document.createElement('span');
+    const submittedDate = typeof attempt.submittedAt?.toDate === 'function' ? attempt.submittedAt.toDate() : null;
+    dateEl.textContent = submittedDate ? formatDate(submittedDate) : '';
+
+    const scoreEl = document.createElement('span');
+    scoreEl.className = 'attempt-row-score';
+    scoreEl.dir = 'ltr'; // "x / 20" is a fixed-order numeric fraction — same bidi guard as results.js
+    scoreEl.textContent = formatScore(attempt.score);
+
+    row.appendChild(dateEl);
+    row.appendChild(scoreEl);
+    section.appendChild(row);
+  });
+
+  return section;
+}
+
+async function renderActivation(activation, uid) {
   const trackName = await getTrackName(activation.trackId);
   const classification = classifyActivation(activation);
 
@@ -159,6 +215,9 @@ async function renderActivation(activation) {
       card.appendChild(detail);
   }
 
+  const historySection = await renderAttemptHistory(uid, activation.trackId);
+  if (historySection) card.appendChild(historySection);
+
   return card;
 }
 
@@ -182,7 +241,7 @@ function watchActivations(uid) {
         return;
       }
 
-      const cards = await Promise.all(activations.map(renderActivation));
+      const cards = await Promise.all(activations.map((activation) => renderActivation(activation, uid)));
 
       // A newer snapshot already started rendering (or finished) while
       // this one's async work (getTrackName, etc.) was in flight — drop

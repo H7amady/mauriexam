@@ -6,7 +6,7 @@
 // Zone A only (AD-1): reading the signed-in candidate's own activations is
 // a direct client SDK -> Firestore read under Security Rules (isOwner).
 
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
 
 /**
  * Maps a single activations/{trackId} document snapshot to the plain shape
@@ -80,6 +80,47 @@ export function classifyActivation(activation, now = new Date()) {
     accessWindowEnd: hasWindow ? accessWindowEnd : null,
     attemptCreditsRemaining: hasCredits ? activation.attemptCreditsRemaining : null,
   };
+}
+
+/**
+ * Maps an attempts/{id} document snapshot to the plain shape this module
+ * and status.js's history list work with — same one-shared-mapping
+ * rationale as `mapActivationDoc`.
+ *
+ * @param {import('firebase/firestore').DocumentSnapshot} docSnapshot
+ * @returns {{attemptId: string, [key: string]: unknown}}
+ */
+export function mapAttemptDoc(docSnapshot) {
+  return { attemptId: docSnapshot.id, ...docSnapshot.data() };
+}
+
+/**
+ * Loads the signed-in candidate's own completed Attempts for one Track,
+ * newest first — the "previous tries" history a candidate can revisit and
+ * compare scores across (Story: attempt history). Scoped to `status ==
+ * 'completed'` only: an `in_progress` Attempt isn't a "previous try" yet,
+ * and exam.js/exam-core.js already own resuming it.
+ *
+ * The `where('candidateUid', '==', uid)` clause is also what authorizes
+ * this as a Security-Rules-legal query (firestore.rules' attempts read
+ * rule checks exactly that field) — same pattern exam-core.js's own
+ * in-progress-Attempt lookup query relies on.
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @param {string} uid
+ * @param {string} trackId
+ * @returns {Promise<Array<{attemptId: string, submittedAt: unknown, score: {totalPoints: number, maxPoints: number, scaledOutOf20: number}, [key: string]: unknown}>>}
+ */
+export async function loadCompletedAttempts(db, uid, trackId) {
+  const attemptsQuery = query(
+    collection(db, 'attempts'),
+    where('candidateUid', '==', uid),
+    where('trackId', '==', trackId),
+    where('status', '==', 'completed'),
+    orderBy('submittedAt', 'desc')
+  );
+  const snapshot = await getDocs(attemptsQuery);
+  return snapshot.docs.map(mapAttemptDoc);
 }
 
 function toDate(value) {
