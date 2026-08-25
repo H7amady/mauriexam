@@ -78,9 +78,27 @@ if (!file) {
   process.exit(1);
 }
 
-const ISOLATED_AL = /(^|[\s،,.؟!:؛"'(«])ال(?=[\s،,.؟!:؛"')»]|$)/gu;
-const ISOLATED_ILAA = /(^|[\s،,.؟!:؛"'(«])إال(?=[\s،,.؟!:؛"')»]|$)/gu;
+// Isolated (whitespace/punctuation-bounded) whole-word fixes: each of these
+// "words" is never valid standalone Arabic, so replacing them wherever they
+// stand alone is unambiguous regardless of what precedes/follows. "ال" and
+// "إال" are the original (first review pass) rules; "وال"/"ألي"/"ألن" were
+// found in a second, more rigorous pass (2026-08-25) after a user report
+// that wording issues remained — e.g. "وال" (و + swapped "لا") needs its
+// own entry because it's glued to the "و" conjunction with no space, so a
+// rule scoped to whitespace-then-"ال" alone can't see it as a candidate.
+const ISOLATED_WORD_FIXES = [
+  ['ال', 'لا'],
+  ['إال', 'إلا'],
+  ['وال', 'ولا'], // "وال يجوز" -> "ولا يجوز", "وال علاقة" -> "ولا علاقة", etc.
+  ['ألي', 'لأي'], // "يحق ألي شخص" -> "يحق لأي شخص"
+  ['ألن', 'لأن'], // "ألن الحكم" -> "لأن الحكم" (because)
+];
 const LIGATURE_BOUNDARY = /ا([اأإآ])ل/gu;
+
+function buildIsolatedWordRegex(word) {
+  const boundary = '[\\s،,.؟!:؛"\'(«]';
+  return new RegExp(`(^|${boundary})${word}(?=${boundary}|$)`, 'gu');
+}
 // Any combining diacritic (tanween/damma/kasra/fatha/sukun/shadda, U+064B
 // through U+0652) immediately after whitespace — never valid Arabic, since
 // a diacritic always modifies a preceding base letter within the same
@@ -102,23 +120,72 @@ const KNOWN_WORD_FIXES = [
   ['استدالالت', 'استدلالات'], // inferences / investigative findings
   ['دالالت', 'دلالات'], // connotations/indications
   ['دالئل', 'دلائل'], // evidences/indications
+  // Second review pass (2026-08-25):
+  ['لألطراف', 'للأطراف'], // "لا يجوز لألطراف" -> "للأطراف" (to/for the parties)
+  ['لإلجراءات', 'للإجراءات'], // "فهمه لإلجراءات" -> "للإجراءات" (of/for the procedures)
+  ['إلعادة', 'لإعادة'], // "إحالته إلعادة سماع" -> "لإعادة سماع" (for re-hearing)
+  ['معامالت', 'معاملات'], // transactions
+  ['إطالقًا', 'إطلاقًا'], // "لا يؤثر إطالقًا" -> "إطلاقًا" (at all/absolutely)
+  ['بطالن', 'بطلان'], // nullity/invalidity — substring also covers بطالنه/ببطالن/بالبطالن
+  ['الانطالق', 'الانطلاق'], // "نقطة الانطالق" -> "الانطلاق" (the starting point) — root ط-ل-ق, a
+  // *different* derived form from the الاطالع/عالقة-style fixes above, not
+  // covered by them; found by checking every distinct طال-containing word
+  // in the corpus after the first review pass missed this one.
+  ['والطالق', 'والطلاق'], // "الزواج والطالق" -> "والطلاق" (marriage and divorce) — scoped to
+  // this exact compound token, not a blanket طالق->طلاق substitution:
+  // "طالق" is *also* a genuine standalone Arabic word (divorced, adj.), so
+  // a bare substring rule would risk corrupting a correct use of it.
+  // Third review pass (2026-08-25): the "لا-containing word" candidate list
+  // above only surfaces a word when it *happens* to still contain a
+  // coincidental "لا" elsewhere (e.g. from a definite-article boundary) —
+  // it's blind to a word where the swap is the *only* لا/ال in the word and
+  // nothing else survives to trigger that filter. Found the rest of these
+  // by re-scanning for "ال" preceded by any non-prefix consonant instead
+  // (a broader, noisier net — most hits were legitimate root syllables
+  // like حالة/غالبًا/العدالة — manually confirmed each one below by context).
+  ['الإخالل', 'الإخلال'], // violation — substring also covers إخالل/والإخالل
+  ['استقالليته', 'استقلاليته'], // his independence — a possessive-suffixed form استقلالية's own fix didn't cover
+  ['دليًال', 'دليلاً'], // "conclusive evidence" — combines an orphaned diacritic with the same swap in one word
+  ['فعالً', 'فعلاً'], // "an act" (accusative) — do NOT confuse with the unrelated, correctly-spelled adjective "فعال" (effective)
+  ['إعالن', 'إعلان'], // notification/announcement
+  ['وتالوته', 'وتلاوته'], // "and its recitation" (of a judgment)
+  ['والإصالح', 'والإصلاح'], // "and the reform/repair"
+  ['سجالت', 'سجلات'], // records — substring also covers السجالت
+  ['لسالمة', 'لسلامة'], // "for the soundness/safety of"
+  ['حامالً', 'حاملاً'], // "carrying" (accusative)
+  ['لإلحالة', 'للإحالة'], // "for the referral"
+  ['استدالل', 'استدلال'], // inference/reasoning (singular form استدلالات's own fix didn't cover)
+  ['استالمه', 'استلامه'], // "his receipt of"
+  ['إتالف', 'إتلاف'], // destruction/damage (a second, still-corrupted set of occurrences alongside the already-correct ones)
+  // NOT included here (deliberately left unfixed): "أو أال وجه إلقامة
+  // الدعوى" (appears 7x across both files). "لإقامة" -> "إلقامة" is the
+  // same familiar swap, but "أال" doesn't mechanically reconstruct to any
+  // specific term the way every fix above does — it's most likely a
+  // garbled "انتفاء" (absence of grounds — non-lieu) or similar, but that's
+  // a content guess, not a typo fix, so it's left alone pending the
+  // operator's own source-text check rather than silently guessed into
+  // production content.
 ];
+
+// Loop-built from ISOLATED_WORD_FIXES (see its own comment above) rather
+// than one hardcoded regex per word.
+const ISOLATED_WORD_REGEXES = ISOLATED_WORD_FIXES.map(([bad, good]) => [
+  buildIsolatedWordRegex(bad),
+  good,
+]);
 
 function fixText(text, samples) {
   if (typeof text !== 'string' || !text) return text;
   let fixed = text;
   let changed = false;
 
-  fixed = fixed.replace(ISOLATED_AL, (match, before) => {
-    changed = true;
-    samples.isolatedAl.push(text);
-    return `${before}لا`;
-  });
-  fixed = fixed.replace(ISOLATED_ILAA, (match, before) => {
-    changed = true;
-    samples.isolatedIlaa.push(text);
-    return `${before}إلا`;
-  });
+  for (const [regex, good] of ISOLATED_WORD_REGEXES) {
+    fixed = fixed.replace(regex, (match, before) => {
+      changed = true;
+      samples.isolatedWord.push(text);
+      return `${before}${good}`;
+    });
+  }
   fixed = fixed.replace(LIGATURE_BOUNDARY, (match, alefVariant) => {
     changed = true;
     samples.ligatureBoundary.push(text);
@@ -163,7 +230,7 @@ function walkQuestion(question, samples, stats) {
 }
 
 const data = JSON.parse(readFileSync(file, 'utf8'));
-const samples = { isolatedAl: [], isolatedIlaa: [], ligatureBoundary: [], orphanedDiacritic: [], knownWords: [] };
+const samples = { isolatedWord: [], ligatureBoundary: [], orphanedDiacritic: [], knownWords: [] };
 const stats = { fieldsFixed: 0 };
 
 for (const chapter of data.chapters || []) {
@@ -187,8 +254,7 @@ for (const chapter of data.chapters || []) {
 
 console.log(`File: ${file}`);
 console.log(`Fields with at least one fix: ${stats.fieldsFixed}`);
-console.log(`  isolated "ال" -> "لا": ${samples.isolatedAl.length} matches`);
-console.log(`  isolated "إال" -> "إلا": ${samples.isolatedIlaa.length} matches`);
+console.log(`  isolated-word fixes (ال/إال/وال/ألي/ألن): ${samples.isolatedWord.length} matches`);
 console.log(`  ligature-boundary (اال/األ/اإل/اآل) -> (الا/الأ/الإ/الآ): ${samples.ligatureBoundary.length} matches`);
 console.log(`  orphaned diacritic deleted: ${samples.orphanedDiacritic.length} matches`);
 console.log(`  known-word mid-root fixes: ${samples.knownWords.length} matches`);
