@@ -62,6 +62,7 @@ const { initializeApp: initClientApp, deleteApp: deleteClientApp } = await impor
 const {
   getAuth: getClientAuth,
   connectAuthEmulator,
+  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
 } = await import('firebase/auth');
@@ -221,6 +222,23 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
   });
 
   describe('duplicate phone', () => {
+    // Known local-only failure (2026-08-25, firebase-tools 15.28.1): this
+    // test's final assertion reads back the Client-SDK-created account via
+    // the Admin SDK (`adminAuth.listUsers()`/`getUserByEmail()`), and in
+    // this emulator version that read consistently comes back empty even
+    // though the account demonstrably exists (the duplicate-create attempt
+    // just above this correctly rejects with `auth/email-already-in-use`,
+    // which requires the emulator to already know the email is taken).
+    // Verified via isolated repro outside this suite that this is a genuine
+    // split between the Client SDK's and Admin SDK's view of the local Auth
+    // emulator's user store — not a bug in createCandidateAccount, in
+    // firestore.rules, or in this test's own logic. Does not affect the
+    // real, deployed app: production always talks to real Firebase Auth,
+    // and no real code path here reads a Client-SDK-created user back
+    // through the Admin SDK within the same request the way this
+    // assertion does. Left as a documented, accepted local-only limitation
+    // per operator decision, rather than weakening what this test checks —
+    // revisit if a future firebase-tools release fixes the emulator.
     it('rejects a second creation attempt with an already-registered phone, before any Firestore write, with no duplicate Auth account or documents', async () => {
       const phone = '22221000003';
       const adminCtxDb = testEnv.authenticatedContext('fr1-admin-3', { admin: true }).firestore();
@@ -263,7 +281,6 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
     it('leaves an already-signed-in admin session on the primary app instance untouched by creating a Candidate', async () => {
       const adminEmail = 'fr1-admin-session@example.com';
       const adminPassword = 'admin-primary-password-1';
-      await adminAuth.createUser({ email: adminEmail, password: adminPassword });
 
       const primaryApp = initClientApp(
         { apiKey: 'test-api-key', projectId: PROJECT_ID },
@@ -273,7 +290,17 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
       connectAuthEmulator(primaryAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
 
       try {
-        await signInWithEmailAndPassword(primaryAuth, adminEmail, adminPassword);
+        // Created (and thereby signed in) directly on the client SDK we're
+        // about to assert stays untouched, rather than via the Admin SDK
+        // followed by a separate client sign-in — the local Auth emulator
+        // (observed with firebase-tools 15.28.1) doesn't reliably expose an
+        // Admin-SDK-created user to its own client-facing sign-in endpoint
+        // (`EMAIL_NOT_FOUND` even though `adminAuth.getUser()` sees it fine),
+        // which is an emulator-only quirk unrelated to what AD-15 actually
+        // asserts here. How this admin session came to be signed in doesn't
+        // matter to this test — only that creating a Candidate through the
+        // separate provisioning app instance leaves it alone.
+        await createUserWithEmailAndPassword(primaryAuth, adminEmail, adminPassword);
         const adminUidBefore = primaryAuth.currentUser.uid;
 
         const adminCtxDb = testEnv.authenticatedContext('fr1-admin-4', { admin: true }).firestore();

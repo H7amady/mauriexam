@@ -622,27 +622,31 @@ async function main() {
   const app = initializeApp({ projectId: PROJECT_ID });
   const db = getFirestore(app);
 
-  // merge:true — this script may run before or after scripts/seed-emulator.mjs
-  // (which sets name/published); either order should leave a complete,
-  // Attempt-ready Track document.
+  // mergeFields (not a plain `{merge: true}`) — this script may run before or
+  // after scripts/seed-emulator.mjs (which sets name/published); either order
+  // should leave a complete, Attempt-ready Track document. Plain `{merge:
+  // true}` would deep-merge `categoryQuotas` key-by-key instead of replacing
+  // it, so a Category renamed/removed on a later run would leave its old
+  // quota permanently stacked on top of the new ones (found and fixed
+  // 2026-08-25 in import-question-bank.mjs's equivalent write, which hit
+  // exactly this — every drawn Attempt silently grew past its intended
+  // question count).
+  const trackFields = {
+    name: { ar: 'مهندس مياه', fr: 'Ingénieur Eau' },
+    published: true,
+    questionCount: Object.values(CATEGORY_QUOTAS).reduce((sum, quota) => sum + quota, 0),
+    timeLimitMinutes: TIME_LIMIT_MINUTES,
+    categoryQuotas: CATEGORY_QUOTAS,
+    // AD-9: this Track's real exam is French-only — requiredLanguages
+    // names exactly that one language, matching the question content's
+    // actual `fr`-only key (no fabricated `ar` variant is required for
+    // approval on this Track).
+    requiredLanguages: ['fr'],
+  };
   await db
     .collection('tracks')
     .doc(TRACK_ID)
-    .set(
-      {
-        name: { ar: 'مهندس مياه', fr: 'Ingénieur Eau' },
-        published: true,
-        questionCount: Object.values(CATEGORY_QUOTAS).reduce((sum, quota) => sum + quota, 0),
-        timeLimitMinutes: TIME_LIMIT_MINUTES,
-        categoryQuotas: CATEGORY_QUOTAS,
-        // AD-9: this Track's real exam is French-only — requiredLanguages
-        // names exactly that one language, matching the question content's
-        // actual `fr`-only key (no fabricated `ar` variant is required for
-        // approval on this Track).
-        requiredLanguages: ['fr'],
-      },
-      { merge: true }
-    );
+    .set(trackFields, { mergeFields: Object.keys(trackFields) });
 
   // Idempotent-ish: clear any questions this script previously seeded for
   // this Track before re-writing, so repeated runs don't accumulate

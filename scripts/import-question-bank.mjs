@@ -127,20 +127,29 @@ async function main() {
   const categoryQuotas = allocateQuotas(byCategory, questionCount);
   const quotaSum = Object.values(categoryQuotas).reduce((a, b) => a + b, 0);
 
+  const trackFields = {
+    name: { ar: trackNameAr, ...(requiredLanguages.includes('fr') ? { fr: trackNameAr } : {}) },
+    published: true,
+    questionCount: quotaSum,
+    timeLimitMinutes,
+    categoryQuotas,
+    requiredLanguages,
+  };
+
+  // Bug found 2026-08-25: plain `{merge: true}` deep-merges nested map
+  // fields key-by-key rather than replacing them — re-running this script
+  // after a category/chapter title changed (e.g. the Arabic lam-alef fix)
+  // left the *old* category names' quotas sitting alongside the new ones
+  // in `categoryQuotas` forever, inflating every drawn Attempt's question
+  // count well past the intended total (drawQuestions' shortfall-fill
+  // silently pads the "phantom" categories' quota from the rest of the
+  // pool instead of erroring). `mergeFields` replaces each named top-level
+  // field wholesale instead of deep-merging into it, while still leaving
+  // any other field on the document (e.g. `createdAt`) untouched.
   await db
     .collection('tracks')
     .doc(trackId)
-    .set(
-      {
-        name: { ar: trackNameAr, ...(requiredLanguages.includes('fr') ? { fr: trackNameAr } : {}) },
-        published: true,
-        questionCount: quotaSum,
-        timeLimitMinutes,
-        categoryQuotas,
-        requiredLanguages,
-      },
-      { merge: true }
-    );
+    .set(trackFields, { mergeFields: Object.keys(trackFields) });
 
   // Idempotent-ish: clear this Track's previously-imported questions before
   // re-writing, so re-running doesn't accumulate duplicates.
