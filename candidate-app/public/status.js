@@ -95,6 +95,12 @@ async function renderActivation(activation) {
   const detail = document.createElement('p');
   detail.className = 'detail';
 
+  // The 'active' case deliberately shows no "نشط" badge/status line
+  // (review feedback: redundant once there's an actual action to take) —
+  // a candidate who can act doesn't need to be told they can before being
+  // shown the button that lets them; the badge is kept for every other
+  // state, where it's the only information the candidate gets (there's no
+  // action to offer instead).
   switch (classification.state) {
     case 'pending':
       // Defensive only: every account is admin-created already-Active
@@ -106,10 +112,10 @@ async function renderActivation(activation) {
       badge.className = 'badge badge-pending';
       badge.textContent = 'لم يتم التفعيل بعد';
       detail.textContent = 'لم يتم تفعيل حسابك بعد لهذا المسار. الرجاء التواصل مع الإدارة.';
+      card.appendChild(badge);
+      card.appendChild(detail);
       break;
     case 'active': {
-      badge.className = 'badge badge-active';
-      badge.textContent = 'نشط';
       const parts = [];
       if (classification.accessWindowEnd) {
         parts.push(`صالح حتى: ${formatDate(classification.accessWindowEnd)}`);
@@ -117,26 +123,41 @@ async function renderActivation(activation) {
       if (classification.attemptCreditsRemaining !== null && classification.attemptCreditsRemaining !== undefined) {
         parts.push(`عدد المحاولات المتبقية: ${classification.attemptCreditsRemaining}`);
       }
-      detail.textContent = parts.length > 0 ? parts.join(' — ') : 'حسابك نشط لهذا المسار.';
+      if (parts.length > 0) {
+        detail.textContent = parts.join(' — ');
+        card.appendChild(detail);
+      }
+      // Review-gate fix: this was the actual bug — the active card had no
+      // interactive element at all, so a candidate (reported from a real
+      // mobile browser) could see "نشط" but had nothing to tap to start.
+      const startLink = document.createElement('a');
+      startLink.className = 'start-button';
+      startLink.href = `./exam.html?track=${encodeURIComponent(activation.trackId)}`;
+      startLink.textContent = 'ابدأ الامتحان';
+      card.appendChild(startLink);
       break;
     }
     case 'expired':
       badge.className = 'badge badge-blocked';
       badge.textContent = 'انتهت الصلاحية';
       detail.textContent = `انتهت صلاحية النافذة الزمنية للوصول بتاريخ ${formatDate(classification.accessWindowEnd)}. لا يمكنك بدء محاولة جديدة لهذا المسار.`;
+      card.appendChild(badge);
+      card.appendChild(detail);
       break;
     case 'exhausted':
       badge.className = 'badge badge-blocked';
       badge.textContent = 'انتهت المحاولات';
       detail.textContent = 'لقد استنفدت عدد المحاولات المتاحة لهذا المسار. لا يمكنك بدء محاولة جديدة.';
+      card.appendChild(badge);
+      card.appendChild(detail);
       break;
     default:
       badge.className = 'badge';
       badge.textContent = '';
+      card.appendChild(badge);
+      card.appendChild(detail);
   }
 
-  card.appendChild(badge);
-  card.appendChild(detail);
   return card;
 }
 
