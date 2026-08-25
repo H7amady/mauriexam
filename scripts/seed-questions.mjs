@@ -38,11 +38,9 @@
 
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { resolveTarget } from './lib/target-project.mjs';
 
-const PROJECT_ID = 'demo-mauriexam';
-const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
-process.env.FIRESTORE_EMULATOR_HOST = EMULATOR_HOST;
-process.env.GCLOUD_PROJECT ??= PROJECT_ID;
+const { projectId: PROJECT_ID, usingRealProject } = resolveTarget();
 
 const TRACK_ID = 'water-engineer';
 
@@ -663,7 +661,7 @@ async function main() {
   console.log(
     `Seeded ${QUESTIONS.length} approved questions into tracks/${TRACK_ID}/questions ` +
       `(categoryQuotas=${JSON.stringify(CATEGORY_QUOTAS)}, timeLimitMinutes=${TIME_LIMIT_MINUTES}) ` +
-      `at ${EMULATOR_HOST}.`
+      `into ${usingRealProject ? `the REAL project "${PROJECT_ID}"` : 'the Firestore emulator'}.`
   );
 }
 

@@ -4,17 +4,16 @@
 // front-loaded (e.g. always option index 0), which would let a candidate
 // score well with a fixed guess-pattern and zero domain knowledge.
 //
-// Run against the emulator only, read-only (never touches a real project).
+// Read-only. Defaults to the emulator; set GOOGLE_APPLICATION_CREDENTIALS to
+// check the real project's data instead (see scripts/lib/target-project.mjs).
 //
 // Usage: node scripts/verify-question-bank.mjs <trackId>
 
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { resolveTarget } from './lib/target-project.mjs';
 
-const PROJECT_ID = 'demo-mauriexam';
-const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
-process.env.FIRESTORE_EMULATOR_HOST = EMULATOR_HOST;
-process.env.GCLOUD_PROJECT ??= PROJECT_ID;
+const { projectId: PROJECT_ID } = resolveTarget();
 
 const trackId = process.argv[2];
 if (!trackId) {

@@ -24,14 +24,9 @@
 
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { resolveTarget } from './lib/target-project.mjs';
 
-const PROJECT_ID = 'demo-mauriexam';
-const EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
-process.env.FIREBASE_AUTH_EMULATOR_HOST = EMULATOR_HOST;
-// firebase-admin refuses to talk to a real project without credentials
-// unless it detects it's targeting the emulator; GCLOUD_PROJECT keeps the
-// project id consistent with .firebaserc's "demo-mauriexam" everywhere.
-process.env.GCLOUD_PROJECT ??= PROJECT_ID;
+const { projectId: PROJECT_ID } = resolveTarget();
 
 const DEFAULT_PASSWORD = 'admin-password-123';
 

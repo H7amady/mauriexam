@@ -22,11 +22,9 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { readFileSync } from 'node:fs';
+import { resolveTarget } from './lib/target-project.mjs';
 
-const PROJECT_ID = 'demo-mauriexam';
-const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
-process.env.FIRESTORE_EMULATOR_HOST = EMULATOR_HOST;
-process.env.GCLOUD_PROJECT ??= PROJECT_ID;
+const { projectId: PROJECT_ID, usingRealProject } = resolveTarget();
 
 const args = process.argv.slice(2);
 const positional = args.filter((a) => !a.startsWith('--'));
@@ -174,7 +172,7 @@ async function main() {
   console.log(
     `Imported ${written} approved questions (from ${totalAvailable} available, across ${byCategory.size} categories) into tracks/${trackId}.\n` +
       `requiredLanguages=${JSON.stringify(requiredLanguages)}, questionCount=${quotaSum}, timeLimitMinutes=${timeLimitMinutes}\n` +
-      `at ${EMULATOR_HOST}.`
+      `into ${usingRealProject ? `the REAL project "${PROJECT_ID}"` : 'the Firestore emulator'}.`
   );
 }
 

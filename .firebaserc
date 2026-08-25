@@ -1,17 +1,18 @@
 {
   "projects": {
-    "default": "demo-mauriexam"
+    "default": "mauriexam"
   },
   "targets": {
-    "demo-mauriexam": {
+    "mauriexam": {
       "hosting": {
         "candidate": [
-          "mauriexam-candidate"
+          "mauriexam"
         ],
         "admin": [
           "mauriexam-admin"
         ]
       }
     }
-  }
+  },
+  "etags": {}
 }

@@ -11,14 +11,9 @@
 
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { resolveTarget } from './lib/target-project.mjs';
 
-const PROJECT_ID = 'demo-mauriexam';
-const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
-process.env.FIRESTORE_EMULATOR_HOST = EMULATOR_HOST;
-// firebase-admin refuses to talk to a real project without credentials
-// unless it detects it's targeting the emulator; GCLOUD_PROJECT keeps the
-// project id consistent with .firebaserc's "demo-mauriexam" everywhere.
-process.env.GCLOUD_PROJECT ??= PROJECT_ID;
+const { projectId: PROJECT_ID, usingRealProject } = resolveTarget();
 
 const TRACK_ID = 'water-engineer';
 
@@ -35,7 +30,7 @@ async function main() {
       createdAt: Timestamp.now(),
     });
 
-  console.log(`Seeded tracks/${TRACK_ID} into the Firestore emulator at ${EMULATOR_HOST}.`);
+  console.log(`Seeded tracks/${TRACK_ID} into ${usingRealProject ? `the REAL project "${PROJECT_ID}"` : 'the Firestore emulator'}.`);
 }
 
 main()
