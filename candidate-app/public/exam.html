@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>محاكاة الامتحان - Mauriexam</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a1a2e;
+      --muted: #5a5a72;
+      --border: #d6d6e0;
+      --accent: #1e5fbf;
+      --accent-ink: #ffffff;
+      --error: #b3261e;
+      --error-bg: #fbe9e7;
+      --bg: #f5f6fa;
+      --card-bg: #ffffff;
+      --timer-bg: #e6f4ea;
+      --timer-ink: #1b5e20;
+      --timer-expired-bg: #fbe9e7;
+      --timer-expired-ink: #b3261e;
+      --category-bg: #eef1fb;
+      --category-ink: #3a3a5c;
+      --saved-ink: #1b5e20;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 0 0 3rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 36rem;
+      padding: 0 1rem;
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg);
+      padding: 1rem 0 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #timer {
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      background: var(--timer-bg);
+      color: var(--timer-ink);
+    }
+
+    #timer.expired {
+      background: var(--timer-expired-bg);
+      color: var(--timer-expired-ink);
+    }
+
+    .message {
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-size: 0.95rem;
+      background: var(--error-bg);
+      color: var(--error);
+      margin-bottom: 1rem;
+    }
+
+    .info-message {
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-size: 0.95rem;
+      background: var(--card-bg);
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .question-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .question-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .question-number {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .category-badge {
+      font-size: 0.75rem;
+      background: var(--category-bg);
+      color: var(--category-ink);
+      border-radius: 999px;
+      padding: 0.15rem 0.6rem;
+    }
+
+    .question-text {
+      font-size: 1.05rem;
+      line-height: 1.5;
+      margin: 0 0 0.9rem;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-height: 3rem;
+      cursor: pointer;
+    }
+
+    .option input {
+      width: 1.25rem;
+      height: 1.25rem;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+
+    .option span {
+      line-height: 1.4;
+    }
+
+    .save-indicator {
+      font-size: 0.8rem;
+      color: var(--saved-ink);
+      margin-top: 0.6rem;
+      min-height: 1.1rem;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top-bar">
+      <h1 id="track-name">محاكاة الامتحان</h1>
+      <span id="timer" hidden></span>
+    </div>
+
+    <div id="load-error" class="message" role="alert" hidden></div>
+    <div id="load-info" class="info-message" hidden>جارٍ التحميل…</div>
+
+    <div id="questions"></div>
+  </main>
+
+  <!--
+    Import map (AD-8: no bundler) — same pattern as index.html: maps the bare
+    specifiers used by exam-core.js/exam-draw.js/exam.js to the equivalent
+    gstatic.com CDN builds so this stays a zero-build-step static page.
+  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+      }
+    }
+  </script>
+  <script type="module" src="./exam.js"></script>
+</body>
+</html>

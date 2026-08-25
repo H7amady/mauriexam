@@ -21,12 +21,128 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.admin == true;
     }
 
+    // Story 3.1 (review-gate hardening): reads a candidate's own
+    // activations/{trackId} data for use inside another collection's rule
+    // (the attempts/{attemptId} create rule below). Firestore's rules
+    // engine caches repeated get()/exists() calls against the same document
+    // path within a single request evaluation, so calling this helper
+    // several times in the same `allow create` expression still only costs
+    // one actual document read.
+    function candidateActivationData(candidateUid, trackId) {
+      return get(/databases/$(database)/documents/candidates/$(candidateUid)/activations/$(trackId)).data;
+    }
+
     // tracks/{trackId} — public read (candidate app needs the dropdown/catalog
     // without being signed in yet); writes are out of scope for this story
     // (Epic 2 admin authoring / AD-10 will gate these behind the admin claim).
     match /tracks/{trackId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    // questions/{questionId} — Story 3.1, client-side model (AD-9, AD-16).
+    // [FIXED] This block was originally drafted for the abandoned
+    // Cloud-Function design (admin-only read, on the theory that
+    // `startAttempt` would read this collection via the Admin SDK, bypassing
+    // rules entirely). That design was superseded (see
+    // spec-3-1-3-2-start-attempt.md's Spec Change Log /
+    // ARCHITECTURE-SPINE.md AD-16): v1 ships with no Cloud Function at all,
+    // so an admin-only read rule would make the question bank
+    // unreadable to the very Candidates who need to draw from it to take an
+    // Attempt. AD-16 is an explicit, accepted v1 tradeoff, not a mistake —
+    // any authenticated Candidate may read the full `questions` collection,
+    // including `correctAnswers` and per-option `feedback`, for any Track;
+    // this is genuinely a client-readable answer key until a future
+    // hardening pass reintroduces the Cloud-Function boundary (AD-1/AD-2).
+    // Write access remains admin-only (AD-10) — scripts/seed-questions.mjs
+    // writes via the Admin SDK regardless, so this is unaffected either way.
+    match /questions/{questionId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // attempts/{attemptId} — Story 3.1, client-side model (AD-4, AD-14,
+    // AD-16). [FIXED] This block was originally drafted for the abandoned
+    // Cloud-Function design, where `allow create: if false` was safe because
+    // `startAttempt` (Admin SDK) bypassed rules entirely to be the only
+    // creator. With no Cloud Function in v1, `if false` would make it
+    // impossible for anyone to ever create an Attempt — exam-core.js's
+    // startOrResumeAttempt (client SDK, direct Firestore write, inside a
+    // `runTransaction`) is now the only path that creates one of these, so
+    // this rule is what actually enforces the invariants that path used to
+    // get from the Function's own trusted server-side logic.
+    match /attempts/{attemptId} {
+      // Owner-read (by the candidateUid field the client stamps onto the
+      // document at create time, not the doc ID — attempt IDs are Firestore
+      // auto-IDs, not per-candidate slugs) or admin. This form
+      // (`resource.data.candidateUid == request.auth.uid`) also authorizes
+      // exam-core.js's own `where('candidateUid', '==', uid)` query used to
+      // find/resume an in-progress Attempt on reload: Firestore validates a
+      // `list`/query request against a rule like this by checking the
+      // query's own constraints, not by reading data first.
+      allow read: if isSignedIn() &&
+        (resource.data.candidateUid == request.auth.uid || isAdmin());
+
+      // [FIXED] Was `if false` in the abandoned draft (see block comment
+      // above). The owning Candidate may create their own Attempt directly.
+      // Review-gate hardening (this was too loose on first pass): the
+      // original version had no field allow-list at all, so a direct write
+      // bypassing exam-core.js could smuggle arbitrary extra fields (a
+      // forged `resultSummary`/`review`/`score`) into the document at
+      // creation time even though the `update` rule below is properly
+      // locked down — `keys().hasOnly([...])` now names every field
+      // startOrResumeAttempt actually writes, `answers` must start as an
+      // empty map (not just "some map"), `status` must be exactly
+      // `in_progress`, `startedAt` must be the server's own commit time
+      // (matches the `serverTimestamp()` sentinel exam-core.js sends), and
+      // `trackId` may not contain `/` (defense against redirecting the
+      // activation get()/exists() lookup below at a path outside the
+      // candidate's own activations subcollection). It must also reference
+      // a Track the Candidate actually holds an *active* activation for,
+      // and — since this story has no Cloud Function to enforce the
+      // Access-Window/Attempt-Credits business rules server-side any other
+      // way — this rule now re-verifies both directly from that same
+      // activation document, rather than trusting exam-core.js's
+      // client-side `assertActivationCanStartAttempt` alone: a direct
+      // Firestore write that skips exam-core.js entirely must not be able
+      // to ignore an expired window or exhausted credits.
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasOnly(
+          ['candidateUid', 'trackId', 'status', 'startedAt', 'timeLimitMinutes', 'questions', 'answers']) &&
+        request.resource.data.candidateUid == request.auth.uid &&
+        request.resource.data.status == 'in_progress' &&
+        request.resource.data.startedAt == request.time &&
+        request.resource.data.answers == {} &&
+        request.resource.data.questions is list &&
+        request.resource.data.timeLimitMinutes is number &&
+        request.resource.data.trackId is string &&
+        request.resource.data.trackId.size() > 0 &&
+        !request.resource.data.trackId.matches('.*/.*') &&
+        exists(/databases/$(database)/documents/candidates/$(request.auth.uid)/activations/$(request.resource.data.trackId)) &&
+        candidateActivationData(request.auth.uid, request.resource.data.trackId).status == 'active' &&
+        (!('accessWindowEnd' in candidateActivationData(request.auth.uid, request.resource.data.trackId)) ||
+          candidateActivationData(request.auth.uid, request.resource.data.trackId).accessWindowEnd > request.time) &&
+        (!('attemptCreditsRemaining' in candidateActivationData(request.auth.uid, request.resource.data.trackId)) ||
+          candidateActivationData(request.auth.uid, request.resource.data.trackId).attemptCreditsRemaining > 0);
+
+      // AD-4: while `status == 'in_progress'`, the owning Candidate may
+      // write only the `answers` map field — an explicit allow-list via
+      // `affectedKeys().hasOnly([...])`, not a manual per-field equality
+      // check, so `status`/`review`/`resultSummary` (which don't exist yet
+      // on an in-progress document, and manual equality checks silently do
+      // nothing to protect a field that isn't there to compare against)
+      // can never be forged by the Candidate. Per this story's own
+      // Boundaries: kept scoped to `answers` only for now, even though
+      // Story 3.3's client-side scoring will need to write
+      // `status`/`resultSummary`/`review` directly from the Candidate's own
+      // session — that story reopens this rule when it needs to.
+      allow update: if isSignedIn() &&
+        resource.data.candidateUid == request.auth.uid &&
+        resource.data.status == 'in_progress' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers']) &&
+        request.resource.data.answers is map;
+
+      allow delete: if false;
     }
 
     // candidates/{uid} — the candidate's own profile document.
@@ -142,6 +258,58 @@ service cloud.firestore {
           // used to reach this same write.
           && (!('accessWindowEnd' in resource.data) || 'accessWindowEnd' in request.resource.data)
           && (!('attemptCreditsRemaining' in resource.data) || 'attemptCreditsRemaining' in request.resource.data);
+
+        // Story 3.1, client-side model (AD-16, review-gate fix #1): a
+        // second, additive `allow update` (OR'd with the isAdmin()-only one
+        // directly above, which is completely unchanged) — this is the
+        // actual concurrency-safety mechanism behind
+        // startOrResumeAttempt's "never two concurrent Attempts for the
+        // same Candidate+Track" guarantee. `inProgressAttemptId` (nullable)
+        // lives on this single document specifically *because* a single
+        // document is transactable by the Firestore client SDK (a `where()`
+        // query is not, inside a `runTransaction`); the transaction reads
+        // this document, and only the caller that wins the race to move
+        // `inProgressAttemptId` from absent/null to a concrete Attempt id
+        // may also create that `attempts/{id}` document and decrement
+        // `attemptCreditsRemaining`. This rule's own `resource.data.
+        // inProgressAttemptId == null` precondition is what makes the
+        // guarantee real: when two transactions race, the loser's commit is
+        // evaluated against the winner's already-committed document and
+        // this precondition then correctly fails, denying the loser's write
+        // outright (a `permission-denied`, not a value Firestore silently
+        // retries) — exam-core.js's startOrResumeAttempt catches exactly
+        // that denial and resumes the winner's Attempt instead of
+        // surfacing a spurious failure (see its docstring).
+        //
+        // Scoped as narrowly as this one specific write shape: only the
+        // owner; only `inProgressAttemptId` and/or `attemptCreditsRemaining`
+        // may change; `inProgressAttemptId` may only move from
+        // absent/null to a non-empty string here (a null -> id transition,
+        // i.e. "start" — the reverse transition, clearing it back to null at
+        // submission time, is Story 3.3's job and deliberately has no path
+        // here yet); and if `attemptCreditsRemaining` changes in the same
+        // write, it must still be the same exactly-decrement-by-1-from-a-
+        // positive-int pattern as before. An activation with no
+        // attemptCreditsRemaining field at all (untracked/unlimited
+        // attempts) has no credit-decrement obligation here, matching
+        // startOrResumeAttempt's own credit-check semantics
+        // (assertActivationCanStartAttempt). This does not weaken AD-13 for
+        // any of the admin-only fields (status, accessWindowEnd) — those
+        // remain reachable only via the isAdmin() rule above.
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['inProgressAttemptId', 'attemptCreditsRemaining'])
+          && (!('inProgressAttemptId' in resource.data) || resource.data.inProgressAttemptId == null)
+          && request.resource.data.inProgressAttemptId is string
+          && request.resource.data.inProgressAttemptId.size() > 0
+          && (
+            (!('attemptCreditsRemaining' in resource.data) && !('attemptCreditsRemaining' in request.resource.data))
+            || (
+              resource.data.attemptCreditsRemaining is int
+              && resource.data.attemptCreditsRemaining > 0
+              && request.resource.data.attemptCreditsRemaining == resource.data.attemptCreditsRemaining - 1
+            )
+          );
 
         allow delete: if false;
       }
