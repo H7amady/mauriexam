@@ -131,6 +131,13 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
 
   const text = document.createElement('p');
   text.className = 'question-text';
+  // dir="auto" (not a fixed "ltr"/"rtl"): lets a Track whose content
+  // language is LTR (e.g. water-engineer's French, AD-6/AD-8) render
+  // left-to-right based on the text's own first-strong-character
+  // direction, while an Arabic-content Track (e.g. katib-dabt) still
+  // renders right-to-left — without branching on trackId or a language
+  // toggle. The page/chrome itself stays fixed Arabic-RTL (exam.html).
+  text.dir = 'auto';
   text.textContent = bilingual(question.question);
   card.appendChild(text);
 
@@ -177,6 +184,7 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
     });
 
     const span = document.createElement('span');
+    span.dir = 'auto';
     span.textContent = bilingual(option.text);
 
     label.appendChild(input);

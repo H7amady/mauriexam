@@ -136,7 +136,7 @@ export async function createCandidateAccount({
     (attemptCreditsRemaining === undefined || attemptCreditsRemaining === null)
   ) {
     throw new Error(
-      'createCandidateAccount requires at least one of accessWindowEnd or attemptCreditsRemaining.'
+      'يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل.'
     );
   }
 
@@ -247,7 +247,7 @@ export async function activateCandidate({
     (attemptCreditsRemaining === undefined || attemptCreditsRemaining === null)
   ) {
     throw new Error(
-      'activateCandidate requires at least one of accessWindowEnd or attemptCreditsRemaining.'
+      'يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل.'
     );
   }
 

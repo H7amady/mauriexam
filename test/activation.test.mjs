@@ -213,7 +213,7 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
 
       await assert.rejects(
         () => createCandidateAccount({ provisioningAuth, db: adminCtxDb, phone, trackId: TRACK_ID }),
-        /requires at least one of accessWindowEnd or attemptCreditsRemaining/
+        /يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل/
       );
 
       await assert.rejects(() => adminAuth.getUserByEmail(buildAliasEmail(phone)));
@@ -544,7 +544,7 @@ describe('FR-3 Admin Manages an Existing Candidate\'s Access (AD-13)', () => {
 
       await assert.rejects(
         () => activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID }),
-        /requires at least one of accessWindowEnd or attemptCreditsRemaining/
+        /يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل/
       );
 
       const stored = await readActivationAdmin(uid);

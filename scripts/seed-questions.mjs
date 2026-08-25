@@ -18,15 +18,15 @@
 // question, multi-select). It is NOT a transcription of the missing
 // prototype file.
 //
-// [ASSUMPTION] Since only French content exists (no Epic 2 authoring/
-// translation flow exists yet to produce real Arabic), the French text is
-// duplicated into both the `ar` and `fr` bilingual map keys for every
-// question/option/explanation/feedback field in this seed data only. This
-// is clearly a placeholder for exercising the exam engine end-to-end
-// (draw/shuffle/redaction/timer/answers) — it is explicitly NOT a real
-// Arabic translation, and Epic 2's real authoring/translation flow is
-// expected to replace this seed data's `ar` values with genuine
-// translations later.
+// water-engineer's real exam is conducted in French only (spec-arabic-only-ui.md,
+// AD-6/AD-9's per-Track requiredLanguages model). Every question/option/
+// explanation/feedback field below is therefore stored with only an `fr`
+// key — no fabricated `ar` duplicate — exactly like katib-dabt's already-
+// correct Arabic-only content. `tracks/water-engineer.requiredLanguages` is
+// set to `['fr']` below to match. UI chrome (buttons, labels, error/status
+// messages) is a separate, always-Arabic concern handled elsewhere
+// (candidate-app/admin-app) and is never sourced from this per-Track
+// content-language map.
 //
 // Sets `status: 'approved'` directly (bypassing the draft/review gate —
 // Epic 2's authoring UI doesn't exist yet), matching how Tracks/Candidates
@@ -99,7 +99,11 @@ function rotate({ options, correctIndexes, feedback }, offset) {
 }
 
 function buildQuestion({ category, weight, caseStudy = false, question, options, correctIndexes, feedback = {}, explanation }) {
-  const bilingual = (text) => ({ ar: text, fr: text });
+  // water-engineer's real exam is French-only (spec-arabic-only-ui.md): this
+  // Track's content is genuinely single-language, matching katib-dabt's
+  // already-correct Arabic-only model (AD-9) — no fabricated `ar` duplicate
+  // of the French text.
+  const bilingual = (text) => ({ fr: text });
   const offset = questionCounter % options.length;
   questionCounter += 1;
   const rotated = rotate({ options, correctIndexes, feedback }, offset);
@@ -633,6 +637,11 @@ async function main() {
         questionCount: Object.values(CATEGORY_QUOTAS).reduce((sum, quota) => sum + quota, 0),
         timeLimitMinutes: TIME_LIMIT_MINUTES,
         categoryQuotas: CATEGORY_QUOTAS,
+        // AD-9: this Track's real exam is French-only — requiredLanguages
+        // names exactly that one language, matching the question content's
+        // actual `fr`-only key (no fabricated `ar` variant is required for
+        // approval on this Track).
+        requiredLanguages: ['fr'],
       },
       { merge: true }
     );

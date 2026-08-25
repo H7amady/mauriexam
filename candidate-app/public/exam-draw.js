@@ -116,7 +116,7 @@ export function drawQuestions(questions, categoryQuotas, rng = Math.random) {
   if (totalQuota <= 0) {
     throw new DrawError(
       'no-quota-configured',
-      "Ce Track n'a aucun quota de Catégorie configuré pour tirer des questions."
+      'لا يوجد أي حصص فئات مُهيأة لهذا المسار لسحب الأسئلة منها.'
     );
   }
 
@@ -157,7 +157,7 @@ export function drawQuestions(questions, categoryQuotas, rng = Math.random) {
   if (drawn.length < totalQuota) {
     throw new DrawError(
       'insufficient-question-bank',
-      `Il n'y a pas assez de questions approuvées (${drawn.length}/${totalQuota}) pour ce Track.`
+      `لا توجد أسئلة معتمدة كافية (${drawn.length}/${totalQuota}) لهذا المسار.`
     );
   }
 

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mauriexam Admin</title>
+  <title>لوحة الإدارة - Mauriexam</title>
   <style>
     :root {
       color-scheme: light;
@@ -194,101 +194,101 @@
       <form id="login-form" novalidate>
         <div id="login-error" class="message" role="alert" hidden></div>
         <div>
-          <label for="login-email">Admin email</label>
+          <label for="login-email">البريد الإلكتروني للمشرف</label>
           <input id="login-email" name="email" type="email" autocomplete="username" required />
         </div>
         <div>
-          <label for="login-password">Password</label>
+          <label for="login-password">كلمة المرور</label>
           <input id="login-password" name="password" type="password" autocomplete="current-password" required />
         </div>
-        <button type="submit">Sign in</button>
+        <button type="submit">تسجيل الدخول</button>
       </form>
     </section>
 
     <section id="admin-section" hidden>
       <div class="top-bar">
-        <div>Signed in as <strong id="admin-email"></strong></div>
+        <div>تم تسجيل الدخول باسم <strong id="admin-email"></strong></div>
         <div>
-          <button id="sign-out-button" type="button">Sign out</button>
+          <button id="sign-out-button" type="button">تسجيل الخروج</button>
         </div>
       </div>
 
       <section class="card">
-        <h2>Create Candidate</h2>
+        <h2>إنشاء مترشح جديد</h2>
         <form id="create-candidate-form" class="stack" novalidate>
           <div id="create-error" class="message" role="alert" hidden></div>
 
           <div>
-            <label for="create-phone">Phone number</label>
+            <label for="create-phone">رقم الهاتف</label>
             <input id="create-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="22212345678" required />
           </div>
 
           <div>
-            <label for="create-track">Track</label>
+            <label for="create-track">المسار</label>
             <select id="create-track" name="track" required>
-              <option value="" disabled selected>Loading...</option>
+              <option value="" disabled selected>جارٍ التحميل…</option>
             </select>
           </div>
 
           <div class="field-row">
             <div>
-              <label for="create-access-window">Access Window end (optional)</label>
+              <label for="create-access-window">نهاية نافذة الوصول (اختياري)</label>
               <input id="create-access-window" name="accessWindowEnd" type="date" />
             </div>
             <div>
-              <label for="create-attempt-credits">Attempt Credits (optional)</label>
+              <label for="create-attempt-credits">عدد المحاولات المتاحة (اختياري)</label>
               <input id="create-attempt-credits" name="attemptCreditsRemaining" type="number" min="0" step="1" />
             </div>
           </div>
           <p class="hint" style="margin-top: -0.5rem; font-size: 0.8rem; color: var(--muted);">
-            At least one of Access Window or Attempt Credits is required.
+            يجب تحديد أحد الحقلين على الأقل: نافذة الوصول أو عدد المحاولات المتاحة.
           </p>
 
-          <button type="submit">Create Candidate</button>
+          <button type="submit">إنشاء المترشح</button>
         </form>
 
         <div id="create-result" class="success-box" role="status" hidden>
-          <p>Candidate account created and Active.</p>
-          <p>Phone: <strong id="create-result-phone"></strong></p>
-          <p>Password (shown once — relay it to the candidate now): <code id="create-result-password"></code></p>
+          <p>تم إنشاء حساب المترشح وتفعيله.</p>
+          <p>رقم الهاتف: <strong id="create-result-phone"></strong></p>
+          <p>كلمة المرور (تظهر مرة واحدة فقط — قم بإبلاغ المترشح بها الآن): <code id="create-result-password"></code></p>
         </div>
       </section>
 
       <section class="card">
-        <h2>Manage an Existing Candidate's Access</h2>
+        <h2>إدارة صلاحية وصول مترشح حالي</h2>
 
         <form id="lookup-form" class="lookup-row" novalidate>
-          <input id="lookup-phone" name="lookupPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="Phone number" aria-label="Phone number to look up" required />
-          <button type="submit">Look up</button>
+          <input id="lookup-phone" name="lookupPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف" aria-label="رقم الهاتف للبحث" required />
+          <button type="submit">بحث</button>
         </form>
         <div id="lookup-error" class="message" role="alert" hidden></div>
 
         <div id="topup-section" hidden>
-          <p>Candidate: <strong id="topup-candidate-label"></strong></p>
+          <p>المترشح: <strong id="topup-candidate-label"></strong></p>
           <form id="topup-form" class="stack" novalidate>
             <div id="topup-error" class="message" role="alert" hidden></div>
 
             <div>
-              <label for="topup-track">Track</label>
+              <label for="topup-track">المسار</label>
               <select id="topup-track" name="track" required>
-                <option value="" disabled selected>Loading...</option>
+                <option value="" disabled selected>جارٍ التحميل…</option>
               </select>
             </div>
 
             <div class="field-row">
               <div>
-                <label for="topup-access-window">Access Window end</label>
+                <label for="topup-access-window">نهاية نافذة الوصول</label>
                 <input id="topup-access-window" name="accessWindowEnd" type="date" />
               </div>
               <div>
-                <label for="topup-attempt-credits">Attempt Credits</label>
+                <label for="topup-attempt-credits">عدد المحاولات المتاحة</label>
                 <input id="topup-attempt-credits" name="attemptCreditsRemaining" type="number" min="0" step="1" />
               </div>
             </div>
 
-            <button type="submit">Update Access</button>
+            <button type="submit">تحديث الصلاحية</button>
           </form>
-          <div id="topup-success" class="success-box" role="status" hidden>Access updated.</div>
+          <div id="topup-success" class="success-box" role="status" hidden>تم تحديث الصلاحية.</div>
         </div>
       </section>
     </section>

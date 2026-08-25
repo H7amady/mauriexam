@@ -78,25 +78,25 @@ function describeAuthError(error) {
     case 'auth/invalid-email':
     case 'auth/user-not-found':
     case 'auth/wrong-password':
-      return 'Invalid email or password.';
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
     default:
-      return 'Sign-in failed. Please try again.';
+      return 'تعذر تسجيل الدخول. الرجاء المحاولة مرة أخرى.';
   }
 }
 
 function describeCandidateCreationError(error) {
   switch (error?.code) {
     case 'auth/email-already-in-use':
-      return 'This phone number is already registered.';
+      return 'رقم الهاتف هذا مسجل بالفعل.';
     case 'auth/invalid-email':
-      return 'Invalid phone number.';
+      return 'رقم هاتف غير صالح.';
     case 'auth/weak-password':
-      return 'The generated password was rejected as too weak. Please try again.';
+      return 'تم رفض كلمة المرور المولّدة تلقائياً لأنها ضعيفة جداً. الرجاء المحاولة مرة أخرى.';
     default:
       if (error?.message === 'invalid-phone') {
-        return 'Please enter a valid phone number.';
+        return 'الرجاء إدخال رقم هاتف صالح.';
       }
-      return error?.message || 'Failed to create the candidate account.';
+      return error?.message || 'تعذر إنشاء حساب المترشح.';
   }
 }
 
@@ -104,7 +104,7 @@ function populateTrackSelect(selectEl, tracks) {
   selectEl.innerHTML = '';
   const placeholder = document.createElement('option');
   placeholder.value = '';
-  placeholder.textContent = tracks.length > 0 ? 'Select a Track...' : 'No Tracks available';
+  placeholder.textContent = tracks.length > 0 ? 'اختر مساراً...' : 'لا توجد مسارات متاحة';
   placeholder.disabled = true;
   placeholder.selected = true;
   selectEl.appendChild(placeholder);
@@ -137,7 +137,7 @@ function parseAttemptCredits(value) {
   if (!value) return { value: undefined, error: null };
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed < 0) {
-    return { value: undefined, error: 'Attempt Credits must be a whole number.' };
+    return { value: undefined, error: 'يجب أن يكون عدد المحاولات رقماً صحيحاً.' };
   }
   return { value: parsed, error: null };
 }
@@ -156,12 +156,12 @@ createForm.addEventListener('submit', async (event) => {
   );
 
   if (!phone) {
-    createError.textContent = 'Please enter a phone number.';
+    createError.textContent = 'الرجاء إدخال رقم الهاتف.';
     createError.hidden = false;
     return;
   }
   if (!trackId) {
-    createError.textContent = 'Please select a Track.';
+    createError.textContent = 'الرجاء اختيار مسار.';
     createError.hidden = false;
     return;
   }
@@ -215,7 +215,7 @@ lookupForm.addEventListener('submit', async (event) => {
 
   const phone = lookupPhoneInput.value.trim();
   if (!phone) {
-    lookupError.textContent = 'Please enter a phone number to look up.';
+    lookupError.textContent = 'الرجاء إدخال رقم الهاتف للبحث.';
     lookupError.hidden = false;
     return;
   }
@@ -228,7 +228,7 @@ lookupForm.addEventListener('submit', async (event) => {
     // that belongs to a session that's no longer current.
     if (generation !== sessionGeneration) return;
     if (!candidate) {
-      lookupError.textContent = 'No candidate found with that phone number.';
+      lookupError.textContent = 'لم يتم العثور على مترشح بهذا الرقم.';
       lookupError.hidden = false;
       return;
     }
@@ -237,7 +237,7 @@ lookupForm.addEventListener('submit', async (event) => {
     topupSection.hidden = false;
   } catch (error) {
     if (generation !== sessionGeneration) return;
-    lookupError.textContent = `Lookup failed: ${error?.message || error}`;
+    lookupError.textContent = `تعذر البحث: ${error?.message || error}`;
     lookupError.hidden = false;
   } finally {
     if (generation === sessionGeneration) lookupSubmitButton.disabled = false;
@@ -251,7 +251,7 @@ topupForm.addEventListener('submit', async (event) => {
   topupSuccess.hidden = true;
 
   if (!foundCandidateUid) {
-    topupError.textContent = 'Look up a candidate by phone number first.';
+    topupError.textContent = 'الرجاء البحث عن مترشح عبر رقم الهاتف أولاً.';
     topupError.hidden = false;
     return;
   }
@@ -263,7 +263,7 @@ topupForm.addEventListener('submit', async (event) => {
   );
 
   if (!trackId) {
-    topupError.textContent = 'Please select a Track.';
+    topupError.textContent = 'الرجاء اختيار مسار.';
     topupError.hidden = false;
     return;
   }
@@ -297,9 +297,9 @@ topupForm.addEventListener('submit', async (event) => {
       // given access to it). Surface a clear, actionable message instead of
       // Firestore's raw not-found error.
       topupError.textContent =
-        'This candidate has no activation for that Track yet — use Create Candidate to add one.';
+        'لا يملك هذا المترشح تفعيلاً لهذا المسار بعد — استخدم "إنشاء مترشح جديد" لإضافته.';
     } else {
-      topupError.textContent = `Update failed: ${error?.message || error}`;
+      topupError.textContent = `تعذر التحديث: ${error?.message || error}`;
     }
     topupError.hidden = false;
   } finally {
@@ -344,14 +344,14 @@ onAuthStateChanged(auth, async (user) => {
     tokenResult = await user.getIdTokenResult(true);
   } catch (error) {
     if (generation !== sessionGeneration) return;
-    showLoginError('Could not verify this account. Please try signing in again.');
+    showLoginError('تعذر التحقق من هذا الحساب. الرجاء إعادة تسجيل الدخول.');
     return;
   }
 
   if (generation !== sessionGeneration) return;
 
   if (tokenResult.claims.admin !== true) {
-    showLoginError("This account isn't authorized for admin access. Contact the operator.");
+    showLoginError('هذا الحساب غير مخوَّل بالوصول إلى لوحة الإدارة. الرجاء التواصل مع المشغّل.');
     await signOut(auth);
     return;
   }
@@ -364,7 +364,7 @@ onAuthStateChanged(auth, async (user) => {
     await renderTrackSelects(generation);
   } catch (error) {
     if (generation !== sessionGeneration) return;
-    createError.textContent = `Failed to load Tracks: ${error?.message || error}`;
+    createError.textContent = `تعذر تحميل المسارات: ${error?.message || error}`;
     createError.hidden = false;
   }
 });

@@ -79,7 +79,7 @@ function toDateOrNull(value) {
  */
 export function assertActivationCanStartAttempt(activation, now = new Date()) {
   if (!activation || activation.status !== 'active') {
-    throw new StartAttemptError('not-active', "Ce Candidat n'est pas activé pour ce Track.");
+    throw new StartAttemptError('not-active', 'هذا المترشح غير مفعل لهذا المسار.');
   }
 
   if (isPresent(activation.accessWindowEnd)) {
@@ -87,13 +87,13 @@ export function assertActivationCanStartAttempt(activation, now = new Date()) {
     if (!accessWindowEnd) {
       throw new StartAttemptError(
         'invalid-activation',
-        "La fenêtre d'accès de ce Candidat est invalide."
+        'نافذة الوصول الخاصة بهذا المترشح غير صالحة.'
       );
     }
     if (accessWindowEnd.getTime() <= now.getTime()) {
       throw new StartAttemptError(
         'access-window-expired',
-        "La fenêtre d'accès de ce Candidat pour ce Track est expirée."
+        'انتهت صلاحية نافذة الوصول الخاصة بهذا المترشح لهذا المسار.'
       );
     }
   }
@@ -102,13 +102,13 @@ export function assertActivationCanStartAttempt(activation, now = new Date()) {
     if (!Number.isInteger(activation.attemptCreditsRemaining)) {
       throw new StartAttemptError(
         'invalid-activation',
-        'Le nombre de tentatives restantes de ce Candidat est invalide.'
+        'عدد المحاولات المتبقية لهذا المترشح غير صالح.'
       );
     }
     if (activation.attemptCreditsRemaining <= 0) {
       throw new StartAttemptError(
         'no-attempt-credits',
-        "Ce Candidat n'a plus de tentatives disponibles pour ce Track."
+        'لم يعد لدى هذا المترشح محاولات متاحة لهذا المسار.'
       );
     }
   }
@@ -207,7 +207,7 @@ export async function startOrResumeAttempt({ user, db, trackId }) {
 
   const trackSnap = await getDoc(doc(db, 'tracks', trackId));
   if (!trackSnap.exists()) {
-    throw new StartAttemptError('track-not-found', "Ce Track n'existe pas.");
+    throw new StartAttemptError('track-not-found', 'هذا المسار غير موجود.');
   }
   const track = trackSnap.data();
 
@@ -299,7 +299,7 @@ export async function startOrResumeAttempt({ user, db, trackId }) {
     if (resumed) return resumed;
     throw new StartAttemptError(
       'attempt-not-found',
-      "L'Attempt en cours référencée par l'activation est introuvable."
+      'المحاولة الجارية المشار إليها في التفعيل غير موجودة.'
     );
   }
 
