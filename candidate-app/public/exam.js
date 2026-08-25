@@ -132,12 +132,6 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
   number.className = 'question-number';
   number.textContent = `${index + 1}.`;
   meta.appendChild(number);
-  if (question.category) {
-    const badge = document.createElement('span');
-    badge.className = 'category-badge';
-    badge.textContent = question.category;
-    meta.appendChild(badge);
-  }
   if (typeof question.weight === 'number') {
     const weightBadge = document.createElement('span');
     weightBadge.className = 'weight-badge';
