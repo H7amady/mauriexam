@@ -24,6 +24,7 @@ const phoneInput = document.getElementById('signin-phone');
 const passwordInput = document.getElementById('signin-password');
 const signinSubmitButton = signinForm.querySelector('button[type="submit"]');
 
+const loadingScreen = document.getElementById('loading-screen');
 const statusSection = document.getElementById('status-section');
 const signOutButton = document.getElementById('sign-out-button');
 const statusError = document.getElementById('status-error');
@@ -220,6 +221,12 @@ signinForm.addEventListener('submit', async (event) => {
 signOutButton.addEventListener('click', () => signOut(auth));
 
 onAuthStateChanged(auth, (user) => {
+  // The branded loading screen (index.html) covers the page until Firebase
+  // resolves whether a session already exists — without this, a returning
+  // Candidate would see a flash of the sign-in form before being swapped to
+  // their status view a moment later.
+  loadingScreen.hidden = true;
+
   if (!user) {
     signinSection.hidden = false;
     statusSection.hidden = true;

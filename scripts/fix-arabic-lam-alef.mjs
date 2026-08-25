@@ -141,6 +141,19 @@ const samples = { isolatedAl: [], isolatedIlaa: [], ligatureBoundary: [], knownW
 const stats = { fieldsFixed: 0 };
 
 for (const chapter of data.chapters || []) {
+  // The chapter/category title (imported as every one of its questions'
+  // `category` field, scripts/import-question-bank.mjs) is a separate
+  // field from the question bodies below — missed on the first pass of
+  // this fix, which cost every question in an affected category a
+  // corrupted category badge even though the question text itself was
+  // clean.
+  if (typeof chapter.title === 'string') {
+    const result = fixText(chapter.title, samples);
+    if (result?.changed) {
+      chapter.title = result.fixed;
+      stats.fieldsFixed += 1;
+    }
+  }
   for (const question of chapter.questions || []) {
     walkQuestion(question, samples, stats);
   }

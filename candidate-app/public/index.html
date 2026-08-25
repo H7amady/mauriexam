@@ -179,13 +179,48 @@
     [hidden] {
       display: none !important;
     }
+
+    .brand-row {
+      display: flex;
+      justify-content: flex-start;
+      margin-bottom: 1rem;
+    }
+
+    .brand-logo {
+      height: 4rem;
+      width: 4rem;
+    }
+
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+    }
+
+    #loading-screen img {
+      width: 11rem;
+      max-width: 60vw;
+      animation: loading-pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes loading-pulse {
+      0%, 100% { opacity: 0.55; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1); }
+    }
   </style>
 </head>
 <body>
+  <div id="loading-screen">
+    <img src="./logo-full.png" alt="Mauriexam" />
+  </div>
+
   <main>
-    <div class="top-bar" style="margin-bottom: 0.5rem;">
-      <img src="./logo.png" alt="" style="height: 2.75rem; width: 2.75rem;" />
-      <h1 style="margin: 0;">حالة التفعيل</h1>
+    <div class="brand-row">
+      <img class="brand-logo" src="./icon.png" alt="Mauriexam" />
     </div>
 
     <section id="signin-section">

@@ -59,8 +59,8 @@
     }
 
     .logo {
-      height: 2.75rem;
-      width: 2.75rem;
+      height: 3.25rem;
+      width: 3.25rem;
       flex-shrink: 0;
     }
 
@@ -97,14 +97,28 @@
       margin-bottom: 1rem;
     }
 
-    .info-message {
-      border-radius: 8px;
-      padding: 0.9rem 1rem;
-      font-size: 0.95rem;
-      background: var(--card-bg);
-      border: 1px dashed var(--border);
-      color: var(--muted);
+    #load-info {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      background: var(--bg);
       text-align: center;
+    }
+
+    #load-info img {
+      width: 11rem;
+      max-width: 60vw;
+      animation: loading-pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes loading-pulse {
+      0%, 100% { opacity: 0.55; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1); }
     }
 
     #summary {
@@ -281,13 +295,16 @@
 <body>
   <main>
     <div class="top-bar">
-      <img class="logo" src="./logo.png" alt="" />
+      <img class="logo" src="./icon.png" alt="Mauriexam" />
       <h1 id="track-name">تفاصيل المحاولة</h1>
       <a class="home-link" href="./index.html">الرئيسية</a>
     </div>
 
     <div id="load-error" class="message" role="alert" hidden></div>
-    <div id="load-info" class="info-message">جارٍ التحميل…</div>
+    <div id="load-info">
+      <img src="./logo-full.png" alt="Mauriexam" />
+      <p>جارٍ التحميل…</p>
+    </div>
 
     <div id="summary"></div>
     <div id="questions"></div>
