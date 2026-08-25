@@ -61,7 +61,12 @@ const {
   createKeyedQueue,
   assertActivationCanStartAttempt,
   StartAttemptError,
+  submitAttempt,
+  SubmitAttemptError,
 } = await import('../candidate-app/public/exam-core.js');
+const { scoreQuestion, scoreAttempt, describeQuestionState, formatPoints } = await import(
+  '../candidate-app/public/exam-score.js'
+);
 
 const PROJECT_ID = 'demo-mauriexam';
 const RULES_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'firestore.rules');
@@ -756,5 +761,210 @@ describe('Firestore Rules: attempts create is scoped to the owning, actually-act
     await assertSucceeds(
       setDoc(doc(candidateDb, 'attempts', 'valid-direct-attempt'), validAttemptPayload(uid))
     );
+  });
+});
+
+describe('exam-score.js scoreQuestion/scoreAttempt (pure, no emulator) — CLAUDE.md\'s verified scoring formula', () => {
+  function question({ correctAnswers, totalOptions, weight = 1 }) {
+    return {
+      questionId: 'q1',
+      weight,
+      correctAnswers,
+      options: Array.from({ length: totalOptions }, (_, i) => ({ optionId: `opt-${i}` })),
+    };
+  }
+
+  it('a fully correct answer (all correct boxes checked, no wrong ones) scores the full weight', () => {
+    const q = question({ correctAnswers: ['opt-0', 'opt-1'], totalOptions: 5, weight: 3 });
+    const result = scoreQuestion(q, ['opt-0', 'opt-1']);
+    assert.equal(result.fraction, 1);
+    assert.equal(result.pointsEarned, 3);
+  });
+
+  it('n=3/m=2 (ministry example shape): 2 of 3 correct checked, 1 of 2 wrong checked -> (2/3 - 1/2) clamped, scaled by weight', () => {
+    const q = question({ correctAnswers: ['opt-0', 'opt-1', 'opt-2'], totalOptions: 5, weight: 1.2 });
+    const result = scoreQuestion(q, ['opt-0', 'opt-1', 'opt-3']); // 2 correct + 1 wrong
+    const expectedFraction = 2 / 3 - 1 / 2;
+    assert.ok(Math.abs(result.fraction - expectedFraction) < 1e-9);
+    assert.ok(Math.abs(result.pointsEarned - expectedFraction * 1.2) < 1e-9);
+  });
+
+  it('n=1/m=4: checking only the one correct box scores full weight; checking it plus one wrong box scores a reduced but positive fraction', () => {
+    const q = question({ correctAnswers: ['opt-0'], totalOptions: 5, weight: 1.8 });
+    assert.equal(scoreQuestion(q, ['opt-0']).fraction, 1);
+    const withOneWrong = scoreQuestion(q, ['opt-0', 'opt-1']);
+    assert.ok(Math.abs(withOneWrong.fraction - (1 - 1 / 4)) < 1e-9);
+  });
+
+  it('floors at 0 rather than going negative when wrong-checks outweigh correct-checks (this repo\'s settled resolution of CLAUDE.md\'s open question)', () => {
+    const q = question({ correctAnswers: ['opt-0'], totalOptions: 5, weight: 3 });
+    const result = scoreQuestion(q, ['opt-1', 'opt-2', 'opt-3', 'opt-4']); // 0 correct, all 4 wrong checked
+    assert.equal(result.fraction, 0);
+    assert.equal(result.pointsEarned, 0);
+  });
+
+  it('an unanswered question (no selections at all) scores 0, same as a fully-wrong one, not a distinct "ungraded" state', () => {
+    const q = question({ correctAnswers: ['opt-0', 'opt-1'], totalOptions: 5, weight: 3 });
+    const result = scoreQuestion(q, []);
+    assert.equal(result.fraction, 0);
+    assert.equal(result.correctChecked, 0);
+    assert.equal(result.wrongChecked, 0);
+  });
+
+  it('n equal to the full option count (m=0) never divides by zero for the wrong-check term', () => {
+    const q = question({ correctAnswers: ['opt-0', 'opt-1'], totalOptions: 2, weight: 2 });
+    const result = scoreQuestion(q, ['opt-0', 'opt-1']);
+    assert.equal(result.m, 0);
+    assert.equal(result.fraction, 1);
+  });
+
+  it('scoreAttempt sums pointsEarned/weight across questions and rescales to /20', () => {
+    const questions = [
+      question({ correctAnswers: ['opt-0'], totalOptions: 5, weight: 1.2 }),
+      question({ correctAnswers: ['opt-0', 'opt-1'], totalOptions: 5, weight: 1.8 }),
+    ];
+    questions[0].questionId = 'q1';
+    questions[1].questionId = 'q2';
+    const answers = { q1: ['opt-0'], q2: [] }; // full marks on q1, zero on q2
+    const result = scoreAttempt(questions, answers);
+    assert.equal(result.totalPoints, 1.2);
+    assert.equal(result.maxPoints, 3.0);
+    assert.ok(Math.abs(result.scaledOutOf20 - (1.2 / 3.0) * 20) < 1e-9);
+  });
+
+  it('scoreAttempt on an empty question list scores 0/0/0 rather than dividing by zero', () => {
+    const result = scoreAttempt([], {});
+    assert.equal(result.totalPoints, 0);
+    assert.equal(result.maxPoints, 0);
+    assert.equal(result.scaledOutOf20, 0);
+  });
+
+  it('describeQuestionState labels fully/partially/not-correct exactly as the ministry review screen does', () => {
+    assert.equal(describeQuestionState(1), 'صحيحة');
+    assert.equal(describeQuestionState(0.5), 'صحيحة جزئياً');
+    assert.equal(describeQuestionState(0), 'خطأ');
+  });
+
+  it('formatPoints trims trailing zeros for compact display', () => {
+    assert.equal(formatPoints(1.2), '1.2');
+    assert.equal(formatPoints(3), '3');
+    assert.equal(formatPoints(0), '0');
+  });
+});
+
+describe('submitAttempt (against the emulator)', () => {
+  it('scores the in-progress Attempt, flips it to completed with a server submittedAt, and clears the activation lock so a fresh Attempt can start', async () => {
+    const uid = 'submit-happy-uid';
+    await seedActiveCandidate(uid, { attemptCreditsRemaining: 3 });
+    const ownerDb = testEnv.authenticatedContext(uid).firestore();
+
+    const started = await startOrResumeAttempt({ user: { uid }, db: ownerDb, trackId: TRACK_ID });
+    // Answer every drawn question fully correctly so the expected score is
+    // deterministic regardless of which questions/options were drawn.
+    const answers = {};
+    for (const question of started.data.questions) {
+      answers[question.questionId] = [...question.correctAnswers];
+    }
+    await adminDb.collection('attempts').doc(started.attemptId).update({ answers });
+
+    const outcome = await submitAttempt({ user: { uid }, db: ownerDb, attemptId: started.attemptId });
+    assert.equal(outcome.alreadySubmitted, false);
+    assert.equal(outcome.score.scaledOutOf20, 20, 'answering every drawn question fully correctly must score full marks');
+
+    const stored = await adminDb.collection('attempts').doc(started.attemptId).get();
+    assert.equal(stored.data().status, 'completed');
+    assert.ok(stored.data().submittedAt, 'submittedAt must be set');
+    assert.deepEqual(stored.data().score, outcome.score);
+
+    const activation = await readActivationAdmin(uid);
+    assert.equal('inProgressAttemptId' in activation, true);
+    assert.equal(activation.inProgressAttemptId, null, 'the lock must be cleared so a new Attempt can start');
+    assert.equal(activation.attemptCreditsRemaining, 2, 'credits are unaffected by submit — only startOrResumeAttempt decrements');
+
+    // With the lock cleared and a credit remaining, a fresh Attempt can begin.
+    const second = await startOrResumeAttempt({ user: { uid }, db: ownerDb, trackId: TRACK_ID });
+    assert.equal(second.resumed, false);
+    assert.notEqual(second.attemptId, started.attemptId);
+  });
+
+  it('is idempotent: submitting an already-completed Attempt a second time returns the persisted score without rescoring or erroring', async () => {
+    const uid = 'submit-idempotent-uid';
+    await seedActiveCandidate(uid, { attemptCreditsRemaining: 1 });
+    const ownerDb = testEnv.authenticatedContext(uid).firestore();
+
+    const started = await startOrResumeAttempt({ user: { uid }, db: ownerDb, trackId: TRACK_ID });
+    const first = await submitAttempt({ user: { uid }, db: ownerDb, attemptId: started.attemptId });
+    const second = await submitAttempt({ user: { uid }, db: ownerDb, attemptId: started.attemptId });
+
+    assert.equal(second.alreadySubmitted, true);
+    assert.deepEqual(second.score, first.score);
+  });
+
+  it('rejects a non-owner attempting to submit someone else\'s Attempt — denied by the attempts read rule before submitAttempt\'s own ownership check ever runs', async () => {
+    const ownerUid = 'submit-owner-uid';
+    const otherUid = 'submit-other-uid';
+    await seedActiveCandidate(ownerUid, { attemptCreditsRemaining: 1 });
+    await seedActiveCandidate(otherUid, { attemptCreditsRemaining: 1 });
+    const ownerDb = testEnv.authenticatedContext(ownerUid).firestore();
+    const otherDb = testEnv.authenticatedContext(otherUid).firestore();
+
+    const started = await startOrResumeAttempt({ user: { uid: ownerUid }, db: ownerDb, trackId: TRACK_ID });
+
+    // The existing attempts/{id} read rule (owner-or-admin only) denies the
+    // transaction's own initial get() outright — a Firestore permission
+    // error, not our SubmitAttemptError('not-owner') — so this is actually
+    // blocked one layer earlier than submitAttempt's in-code check, which
+    // still exists as defense-in-depth for any future caller shape where
+    // the read itself might succeed (e.g. an admin-scoped caller).
+    await assert.rejects(() =>
+      submitAttempt({ user: { uid: otherUid }, db: otherDb, attemptId: started.attemptId })
+    );
+
+    const stored = await adminDb.collection('attempts').doc(started.attemptId).get();
+    assert.equal(stored.data().status, 'in_progress', 'the non-owner\'s call must not have altered the Attempt');
+  });
+
+  it('submitAttempt\'s own in-code ownership check (defense-in-depth): a mismatched user.uid argument on an otherwise-readable Attempt is rejected as SubmitAttemptError(\'not-owner\')', async () => {
+    const uid = 'submit-defense-in-depth-uid';
+    await seedActiveCandidate(uid, { attemptCreditsRemaining: 1 });
+    const ownerDb = testEnv.authenticatedContext(uid).firestore();
+
+    const started = await startOrResumeAttempt({ user: { uid }, db: ownerDb, trackId: TRACK_ID });
+
+    // Authenticated as the real owner (so the Firestore read rule itself
+    // allows the transaction's get()), but a caller passing a mismatched
+    // `user.uid` — this is what submitAttempt's own explicit ownership
+    // check (not the Security Rules) is responsible for catching.
+    await assert.rejects(
+      () => submitAttempt({ user: { uid: 'someone-else' }, db: ownerDb, attemptId: started.attemptId }),
+      (error) => {
+        assert.ok(error instanceof SubmitAttemptError);
+        assert.equal(error.code, 'not-owner');
+        return true;
+      }
+    );
+
+    const stored = await adminDb.collection('attempts').doc(started.attemptId).get();
+    assert.equal(stored.data().status, 'in_progress');
+  });
+
+  it('Firestore Rules: a direct forged-score update is denied even for the owning candidate', async () => {
+    const uid = 'submit-forge-uid';
+    await seedActiveCandidate(uid, { attemptCreditsRemaining: 1 });
+    const ownerDb = testEnv.authenticatedContext(uid).firestore();
+
+    const started = await startOrResumeAttempt({ user: { uid }, db: ownerDb, trackId: TRACK_ID });
+
+    await assertFails(
+      updateDoc(doc(ownerDb, 'attempts', started.attemptId), {
+        status: 'completed',
+        submittedAt: serverTimestamp(),
+        score: { totalPoints: 999, maxPoints: 1, scaledOutOf20: 999 },
+        answers: { forged: ['opt-0'] }, // affectedKeys not hasOnly(['status','submittedAt','score'])
+      })
+    );
+
+    const stored = await adminDb.collection('attempts').doc(started.attemptId).get();
+    assert.equal(stored.data().status, 'in_progress', 'the forged write must not have applied');
   });
 });

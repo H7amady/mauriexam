@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/png" href="./favicon-32.png" />
+  <title>تفاصيل المحاولة - Mauriexam</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a1a2e;
+      --muted: #5a5a72;
+      --border: #d6d6e0;
+      --accent: #1e5fbf;
+      --error: #b3261e;
+      --error-bg: #fbe9e7;
+      --bg: #f5f6fa;
+      --card-bg: #ffffff;
+      --correct-bg: #e6f4ea;
+      --correct-ink: #1b5e20;
+      --partial-bg: #fff4e0;
+      --partial-ink: #8a5a00;
+      --incorrect-bg: #fbe9e7;
+      --incorrect-ink: #b3261e;
+      --category-bg: #eef1fb;
+      --category-ink: #3a3a5c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 0 0 3rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 36rem;
+      padding: 0 1rem;
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg);
+      padding: 1rem 0 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .logo {
+      height: 1.6rem;
+      width: 1.6rem;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .message {
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-size: 0.95rem;
+      background: var(--error-bg);
+      color: var(--error);
+      margin-bottom: 1rem;
+    }
+
+    .info-message {
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-size: 0.95rem;
+      background: var(--card-bg);
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      text-align: center;
+    }
+
+    #summary {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      text-align: center;
+    }
+
+    .final-grade {
+      font-size: 2rem;
+      font-weight: 800;
+    }
+
+    .points-line {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 0.35rem;
+    }
+
+    .question-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-inline-start: 5px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .question-card.correct {
+      border-inline-start-color: var(--correct-ink);
+    }
+
+    .question-card.partial {
+      border-inline-start-color: var(--partial-ink);
+    }
+
+    .question-card.incorrect {
+      border-inline-start-color: var(--incorrect-ink);
+    }
+
+    .question-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .question-number {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .state-badge,
+    .grade-badge {
+      font-size: 0.75rem;
+      border-radius: 999px;
+      padding: 0.15rem 0.6rem;
+      font-weight: 600;
+    }
+
+    .grade-badge {
+      background: var(--category-bg);
+      color: var(--category-ink);
+    }
+
+    .state-badge.correct {
+      background: var(--correct-bg);
+      color: var(--correct-ink);
+    }
+
+    .state-badge.partial {
+      background: var(--partial-bg);
+      color: var(--partial-ink);
+    }
+
+    .state-badge.incorrect {
+      background: var(--incorrect-bg);
+      color: var(--incorrect-ink);
+    }
+
+    .question-text {
+      font-size: 1.05rem;
+      line-height: 1.5;
+      margin: 0 0 0.9rem;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .option-checkbox {
+      flex-shrink: 0;
+    }
+
+    .option-text {
+      flex: 1;
+      line-height: 1.4;
+    }
+
+    .option-icon {
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+
+    .option-icon.correct {
+      color: var(--correct-ink);
+    }
+
+    .option-icon.incorrect {
+      color: var(--incorrect-ink);
+    }
+
+    .option.selected-correct {
+      background: var(--correct-bg);
+      border-color: var(--correct-ink);
+    }
+
+    .option.selected-incorrect {
+      background: var(--incorrect-bg);
+      border-color: var(--incorrect-ink);
+    }
+
+    .option.missed-correct {
+      border-style: dashed;
+      border-color: var(--correct-ink);
+    }
+
+    .feedback {
+      margin-top: 0.85rem;
+      padding-top: 0.75rem;
+      border-top: 1px dashed var(--border);
+    }
+
+    .feedback p {
+      margin: 0 0 0.5rem;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .feedback-line {
+      font-weight: 700;
+    }
+
+    .num-parts-correct,
+    .right-answer {
+      color: var(--muted);
+    }
+
+    .explanation {
+      color: var(--ink);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top-bar">
+      <img class="logo" src="./logo.png" alt="" />
+      <h1 id="track-name">تفاصيل المحاولة</h1>
+    </div>
+
+    <div id="load-error" class="message" role="alert" hidden></div>
+    <div id="load-info" class="info-message">جارٍ التحميل…</div>
+
+    <div id="summary"></div>
+    <div id="questions"></div>
+  </main>
+
+  <!-- Import map (AD-8: no bundler) — same pattern as exam.html/index.html. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+      }
+    }
+  </script>
+  <script type="module" src="./results.js"></script>
+</body>
+</html>

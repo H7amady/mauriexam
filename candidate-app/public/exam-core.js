@@ -24,6 +24,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { drawQuestions, DrawError } from './exam-draw.js';
+import { scoreAttempt } from './exam-score.js';
 
 /**
  * Thrown by `startOrResumeAttempt` when starting a *new* Attempt is blocked
@@ -378,4 +379,83 @@ export function queueSaveAnswer(db, attemptId, questionId, optionIds) {
   return answerSaveQueue(`${attemptId}:${questionId}`, () =>
     saveAnswer(db, attemptId, questionId, optionIds)
   );
+}
+
+/**
+ * Thrown by `submitAttempt` for a genuine failure (not found / not the
+ * owner) — same stable-`code` pattern as `StartAttemptError`.
+ */
+export class SubmitAttemptError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'SubmitAttemptError';
+    this.code = code;
+  }
+}
+
+/**
+ * Story 3.3 (AD-16 client-authoritative model, same tradeoff as
+ * startOrResumeAttempt): scores the Attempt client-side via exam-score.js's
+ * `scoreAttempt` using the questions/answers already embedded in the
+ * Attempt document, persists only the aggregate (`score: {totalPoints,
+ * maxPoints, scaledOutOf20}`) — not a per-option review breakdown, which the
+ * results page recomputes on read from the same embedded data — and flips
+ * `status` to `completed`. Also clears `inProgressAttemptId` back to null on
+ * the activation document so a Candidate with remaining credits can start a
+ * fresh Attempt (firestore.rules' activation update rule only allows this
+ * exact null <-> id toggle, matching startOrResumeAttempt's own lock).
+ *
+ * Idempotent: if the Attempt is already `completed` (a duplicate submit —
+ * e.g. two tabs, or a double-click before the button disables), this simply
+ * returns the already-persisted score instead of erroring or re-scoring.
+ *
+ * Both reads happen before any write inside the transaction (Firestore
+ * requires reads-before-writes within a single transaction), so this is a
+ * single atomic commit, not two independent updates that could partially
+ * apply.
+ *
+ * @param {object} params
+ * @param {import('firebase/auth').User} params.user
+ * @param {import('firebase/firestore').Firestore} params.db
+ * @param {string} params.attemptId
+ * @returns {Promise<{alreadySubmitted: boolean, score: {totalPoints: number, maxPoints: number, scaledOutOf20: number}}>}
+ */
+export async function submitAttempt({ user, db, attemptId }) {
+  const attemptRef = doc(db, 'attempts', attemptId);
+
+  return runTransaction(db, async (transaction) => {
+    const attemptSnap = await transaction.get(attemptRef);
+    if (!attemptSnap.exists()) {
+      throw new SubmitAttemptError('attempt-not-found', 'المحاولة غير موجودة.');
+    }
+    const attempt = attemptSnap.data();
+    if (attempt.candidateUid !== user.uid) {
+      throw new SubmitAttemptError('not-owner', 'لا يمكنك إنهاء محاولة مترشح آخر.');
+    }
+    if (attempt.status !== 'in_progress') {
+      return { alreadySubmitted: true, score: attempt.score };
+    }
+
+    const activationRef = doc(db, 'candidates', user.uid, 'activations', attempt.trackId);
+    const activationSnap = await transaction.get(activationRef);
+
+    const score = scoreAttempt(attempt.questions || [], attempt.answers || {});
+    const persistedScore = {
+      totalPoints: score.totalPoints,
+      maxPoints: score.maxPoints,
+      scaledOutOf20: score.scaledOutOf20,
+    };
+
+    transaction.update(attemptRef, {
+      status: 'completed',
+      submittedAt: serverTimestamp(),
+      score: persistedScore,
+    });
+
+    if (activationSnap.exists() && activationSnap.data().inProgressAttemptId === attemptId) {
+      transaction.update(activationRef, { inProgressAttemptId: null });
+    }
+
+    return { alreadySubmitted: false, score: persistedScore };
+  });
 }

@@ -142,6 +142,29 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers']) &&
         request.resource.data.answers is map;
 
+      // Story 3.3 (AD-16): a second, additive update rule — the owning
+      // Candidate may submit their own in-progress Attempt, transitioning
+      // `status` to `completed` and writing the score exam-core.js's
+      // submitAttempt computed client-side (AD-16's accepted tradeoff: this
+      // rule can't independently re-verify the score itself without
+      // reimplementing the scoring formula in rules, so it only shapes the
+      // write — number of fields, submittedAt pinned to the server's own
+      // commit time, score's own field shape — not its arithmetic
+      // correctness). `answers` is deliberately excluded from
+      // affectedKeys() here: a submit call never touches answers, so this
+      // path can't be used to sneak in a late answer change alongside it.
+      allow update: if isSignedIn() &&
+        resource.data.candidateUid == request.auth.uid &&
+        resource.data.status == 'in_progress' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'submittedAt', 'score']) &&
+        request.resource.data.status == 'completed' &&
+        request.resource.data.submittedAt == request.time &&
+        request.resource.data.score is map &&
+        request.resource.data.score.keys().hasOnly(['totalPoints', 'maxPoints', 'scaledOutOf20']) &&
+        request.resource.data.score.totalPoints is number &&
+        request.resource.data.score.maxPoints is number &&
+        request.resource.data.score.scaledOutOf20 is number;
+
       allow delete: if false;
     }
 
@@ -310,6 +333,23 @@ service cloud.firestore {
               && request.resource.data.attemptCreditsRemaining == resource.data.attemptCreditsRemaining - 1
             )
           );
+
+        // Story 3.3 (AD-16): a third, additive owner update rule — the
+        // reverse of the "start" transition above. submitAttempt clears
+        // `inProgressAttemptId` back to null once the referenced Attempt is
+        // submitted, so a Candidate with remaining credits can start a
+        // fresh one. Scoped narrowly the same way: only this one field, and
+        // only a (non-empty string) -> null transition — trusting the
+        // client to only call this after it has actually recorded a
+        // `completed` Attempt is the same v1 client-authoritative tradeoff
+        // AD-16 already accepts everywhere else in this model; the worst
+        // case is a Candidate unlocking their own next attempt slightly
+        // early, not a cross-candidate or scoring-integrity issue.
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inProgressAttemptId'])
+          && resource.data.inProgressAttemptId is string
+          && resource.data.inProgressAttemptId.size() > 0
+          && request.resource.data.inProgressAttemptId == null;
 
         allow delete: if false;
       }

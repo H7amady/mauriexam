@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/png" href="./favicon-32.png" />
   <title>محاكاة الامتحان - Mauriexam</title>
   <style>
     :root {
@@ -132,6 +133,50 @@
       padding: 0.15rem 0.6rem;
     }
 
+    .weight-badge {
+      font-size: 0.75rem;
+      background: var(--timer-bg);
+      color: var(--timer-ink);
+      border-radius: 999px;
+      padding: 0.15rem 0.6rem;
+      font-weight: 600;
+    }
+
+    .logo {
+      height: 1.6rem;
+      width: 1.6rem;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .submit-bar {
+      position: sticky;
+      bottom: 0;
+      background: var(--bg);
+      padding: 0.75rem 0 1rem;
+    }
+
+    #submit-button {
+      width: 100%;
+      min-height: 3rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      cursor: pointer;
+    }
+
+    #submit-button.confirm {
+      background: var(--error);
+    }
+
+    #submit-button:disabled {
+      opacity: 0.7;
+      cursor: default;
+    }
+
     .question-text {
       font-size: 1.05rem;
       line-height: 1.5;
@@ -181,6 +226,7 @@
 <body>
   <main>
     <div class="top-bar">
+      <img class="logo" src="./logo.png" alt="" />
       <h1 id="track-name">محاكاة الامتحان</h1>
       <span id="timer" hidden></span>
     </div>
@@ -189,6 +235,11 @@
     <div id="load-info" class="info-message" hidden>جارٍ التحميل…</div>
 
     <div id="questions"></div>
+
+    <div id="submit-bar" class="submit-bar" hidden>
+      <div id="submit-error" class="message" role="alert" hidden></div>
+      <button id="submit-button" type="button">إنهاء المحاولة</button>
+    </div>
   </main>
 
   <!--
