@@ -1,4 +1,5 @@
 node_modules/
+.worktrees/
 .firebase/
 firebase-debug.log
 firestore-debug.log
