@@ -20,6 +20,6 @@ test('the sign-in recovery action has one declarative DOM owner', async () => {
 test('the emergency login repair replaces the previously cached candidate shell', async () => {
   const worker = await readFile(workerPath, 'utf8');
   assert.match(worker, /const FORCE_TAKEOVER = true;/);
-  assert.match(worker, /candidate-shell-20261021-login-repair/);
+  assert.match(worker, /candidate-shell-20261021-login-repair-v2/);
   assert.doesNotMatch(worker, /candidate-shell-20261021-single-active-device/);
 });

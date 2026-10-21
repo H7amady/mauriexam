@@ -61,7 +61,7 @@ function timestampMillis(value) {
 
 export function createClaimCandidateSession({
   transactProfile,
-  createCustomToken,
+  setCandidateSessionClaims,
   nowMillis = Date.now,
   serverTimestamp = () => new Date(),
   makeError = sessionError,
@@ -106,8 +106,8 @@ export function createClaimCandidateSession({
         value: { generation },
       };
     });
-    const customToken = await createCustomToken(uid, buildCandidateTokenClaims(claim.generation));
-    return { customToken, generation: claim.generation };
+    await setCandidateSessionClaims(uid, buildCandidateTokenClaims(claim.generation));
+    return { generation: claim.generation };
   };
 }
 

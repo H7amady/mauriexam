@@ -91,23 +91,22 @@ describe('candidate session trusted handlers', () => {
     };
   }
 
-  it('atomically advances a candidate and issues matching custom claims', async () => {
+  it('atomically advances a candidate and writes matching session claims without signing a custom token', async () => {
     const store = profileHarness({ sessionGeneration: 0, activeSessionClaimedAt: 100 });
     const issued = [];
     const handler = createClaimCandidateSession({
       ...store,
       nowMillis: () => 1_000,
       serverTimestamp: () => 'SERVER_TIME',
-      createCustomToken: async (uid, claims) => {
+      setCandidateSessionClaims: async (uid, claims) => {
         issued.push({ uid, claims });
-        return 'custom-token-1';
       },
     });
     const result = await handler({
       auth: { uid: 'candidate-1', token: { firebase: { sign_in_provider: 'password' } } },
       data: { deviceId: 'install-1', deviceLabel: 'Android · Chrome' },
     });
-    assert.deepEqual(result, { customToken: 'custom-token-1', generation: 1 });
+    assert.deepEqual(result, { generation: 1 });
     assert.deepEqual(issued, [{ uid: 'candidate-1', claims: { candidateSession: true, sessionGeneration: 1 } }]);
     assert.equal(store.profile.sessionGeneration, 1);
     assert.equal(store.profile.activeSessionDeviceId, 'install-1');
@@ -118,21 +117,21 @@ describe('candidate session trusted handlers', () => {
 
   it('rejects anonymous, missing-profile, and rate-limited claims', async () => {
     const normal = profileHarness({ sessionGeneration: 4 });
-    const handler = createClaimCandidateSession({ ...normal, nowMillis: () => 5_000, serverTimestamp: () => 5_000, createCustomToken: async () => 'unused' });
+    const handler = createClaimCandidateSession({ ...normal, nowMillis: () => 5_000, serverTimestamp: () => 5_000, setCandidateSessionClaims: async () => {} });
     await assert.rejects(
       handler({ auth: { uid: 'candidate-1', token: { firebase: { sign_in_provider: 'anonymous' } } }, data: { deviceId: 'x' } }),
       (error) => error.code === 'permission-denied',
     );
 
     const missing = profileHarness(null);
-    const missingHandler = createClaimCandidateSession({ ...missing, nowMillis: () => 5_000, serverTimestamp: () => 5_000, createCustomToken: async () => 'unused' });
+    const missingHandler = createClaimCandidateSession({ ...missing, nowMillis: () => 5_000, serverTimestamp: () => 5_000, setCandidateSessionClaims: async () => {} });
     await assert.rejects(
       missingHandler({ auth: { uid: 'candidate-1', token: {} }, data: { deviceId: 'x' } }),
       (error) => error.code === 'not-found',
     );
 
     const limited = profileHarness({ sessionGeneration: 4, sessionClaimCount: 12, sessionClaimWindowStartedAtMillis: 1_000 });
-    const limitedHandler = createClaimCandidateSession({ ...limited, nowMillis: () => 2_000, serverTimestamp: () => 2_000, createCustomToken: async () => 'unused' });
+    const limitedHandler = createClaimCandidateSession({ ...limited, nowMillis: () => 2_000, serverTimestamp: () => 2_000, setCandidateSessionClaims: async () => {} });
     await assert.rejects(
       limitedHandler({ auth: { uid: 'candidate-1', token: {} }, data: { deviceId: 'x' } }),
       (error) => error.code === 'resource-exhausted',
@@ -146,7 +145,7 @@ describe('candidate session trusted handlers', () => {
       ...store,
       nowMillis: () => 5_000,
       serverTimestamp: () => 5_000,
-      createCustomToken: async (_uid, claims) => JSON.stringify(claims),
+      setCandidateSessionClaims: async () => {},
     });
     const result = await handler({ auth: { uid: 'candidate-1', token: {} }, data: { deviceId: 'same-device', deviceLabel: 'Android · Chrome' } });
     assert.equal(result.generation, 6);
@@ -208,7 +207,7 @@ describe('candidate session client domain', () => {
 });
 
 describe('candidate session client boundary', () => {
-  it('claims after password authentication and exchanges the returned token once', async () => {
+  it('claims after password authentication and refreshes the existing token once', async () => {
     const calls = [];
     const user = { uid: 'candidate-1', isAnonymous: false, getIdTokenResult: async () => ({ claims: {} }) };
     const auth = { currentUser: user };
@@ -219,12 +218,11 @@ describe('candidate session client boundary', () => {
       navigatorLike: { userAgent: 'Android Chrome/140', platform: 'Linux' },
       callFunction: () => async (data) => {
         calls.push(data);
-        return { data: { customToken: 'custom-1', generation: 1 } };
+        return { data: { generation: 1 } };
       },
-      exchangeToken: async (receivedAuth, token) => {
-        assert.equal(receivedAuth, auth);
-        assert.equal(token, 'custom-1');
-        auth.currentUser = { ...user, getIdTokenResult: async () => ({ claims: { candidateSession: true, sessionGeneration: 1 } }) };
+      refreshIdToken: async (receivedUser) => {
+        assert.equal(receivedUser, user);
+        return { claims: { candidateSession: true, sessionGeneration: 1 } };
       },
     });
     assert.equal(result.uid, 'candidate-1');
@@ -291,16 +289,9 @@ describe('candidate session client boundary', () => {
       storage: { getItem: () => 'this-device', setItem: () => {} },
       callFunction: (_functions, name) => async () => {
         calls.push(name);
-        return { data: { customToken: 'fresh-session-token', generation: 6 } };
+        return { data: { generation: 6 } };
       },
-      exchangeToken: async () => {
-        auth.currentUser = {
-          ...user,
-          getIdTokenResult: async () => ({
-            claims: { candidateSession: true, sessionGeneration: 6 },
-          }),
-        };
-      },
+      refreshIdToken: async () => ({ claims: { candidateSession: true, sessionGeneration: 6 } }),
     });
 
     assert.equal(state, 'current');
@@ -318,11 +309,9 @@ describe('candidate session client boundary', () => {
       navigatorLike: { userAgent: 'Safari/604.1', platform: 'iPhone' },
       callFunction: () => async () => {
         claimCalls += 1;
-        return { data: { customToken: 'custom-legacy', generation: 5 } };
+        return { data: { generation: 5 } };
       },
-      exchangeToken: async () => {
-        auth.currentUser = { ...user, getIdTokenResult: async () => ({ claims: { candidateSession: true, sessionGeneration: 5 } }) };
-      },
+      refreshIdToken: async () => ({ claims: { candidateSession: true, sessionGeneration: 5 } }),
     });
     assert.equal(state, 'current');
     assert.equal(claimCalls, 1);

@@ -56,7 +56,10 @@ function candidateSessionDependencies() {
   return {
     makeError: (code, message) => new HttpsError(code, message),
     serverTimestamp: () => FieldValue.serverTimestamp(),
-    createCustomToken: (uid, claims) => auth.createCustomToken(uid, claims),
+    setCandidateSessionClaims: async (uid, claims) => {
+      const user = await auth.getUser(uid);
+      await auth.setCustomUserClaims(uid, { ...(user.customClaims ?? {}), ...claims });
+    },
     loadProfile: async (uid) => {
       const snapshot = await db.collection('candidates').doc(uid).get();
       return snapshot.exists ? snapshot.data() : null;

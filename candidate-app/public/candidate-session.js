@@ -1,4 +1,3 @@
-import { signInWithCustomToken } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { describeDeviceLabel } from './candidate-session-core.js';
 
@@ -29,7 +28,7 @@ export async function claimCurrentCandidateSession({
   storage,
   navigatorLike = globalThis.navigator,
   callFunction = httpsCallable,
-  exchangeToken = signInWithCustomToken,
+  refreshIdToken = (user) => user.getIdTokenResult(true),
   randomUUID,
 }) {
   const bootstrapUser = auth.currentUser;
@@ -39,14 +38,13 @@ export async function claimCurrentCandidateSession({
     deviceId: getOrCreateInstallationId({ storage, randomUUID }),
     deviceLabel: describeDeviceLabel(navigatorLike),
   });
-  const customToken = response?.data?.customToken;
-  if (typeof customToken !== 'string' || !customToken) throw new Error('invalid-candidate-session-token');
-  await exchangeToken(auth, customToken);
+  const generation = response?.data?.generation;
+  if (!Number.isInteger(generation)) throw new Error('invalid-candidate-session-generation');
   const current = auth.currentUser;
   if (!current?.uid || current.uid !== bootstrapUser.uid) throw new Error('candidate-session-owner-mismatch');
-  const result = await current.getIdTokenResult(true);
+  const result = await refreshIdToken(current);
   if (result.claims?.candidateSession !== true
-    || !Number.isInteger(result.claims?.sessionGeneration)) {
+    || result.claims?.sessionGeneration !== generation) {
     throw new Error('candidate-session-claims-missing');
   }
   return current;

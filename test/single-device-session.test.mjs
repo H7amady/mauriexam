@@ -13,7 +13,6 @@ const {
   connectAuthEmulator,
   getAuth,
   signInWithEmailAndPassword,
-  signInWithCustomToken,
 } = await import('firebase/auth');
 const { connectFunctionsEmulator, getFunctions, httpsCallable } = await import('firebase/functions');
 const { connectFirestoreEmulator, doc, getDoc, getFirestore, updateDoc } = await import('firebase/firestore');
@@ -57,12 +56,11 @@ test('successive devices receive unique generations and only the latest is store
   const a = await client(`single-device-a-${Date.now()}`);
   const b = await client(`single-device-b-${Date.now()}`);
   const first = await a.claim({ deviceId: 'device-a', deviceLabel: 'Android · Chrome' });
-  await signInWithCustomToken(a.auth, first.data.customToken);
+  await a.auth.currentUser.getIdTokenResult(true);
   const second = await b.claim({ deviceId: 'device-b', deviceLabel: 'iPhone · Safari' });
   assert.deepEqual([first.data.generation, second.data.generation], [1, 2]);
   assert.equal((await adminDb.collection('candidates').doc(uid).get()).data().sessionGeneration, 2);
 
-  await signInWithCustomToken(b.auth, second.data.customToken);
   const claims = (await b.auth.currentUser.getIdTokenResult(true)).claims;
   assert.equal(claims.candidateSession, true);
   assert.equal(claims.sessionGeneration, 2);
