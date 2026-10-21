@@ -16,6 +16,8 @@ const {
   signInWithCustomToken,
 } = await import('firebase/auth');
 const { connectFunctionsEmulator, getFunctions, httpsCallable } = await import('firebase/functions');
+const { connectFirestoreEmulator, doc, getDoc, getFirestore, updateDoc } = await import('firebase/firestore');
+const { assertFails, assertSucceeds } = await import('@firebase/rules-unit-testing');
 
 const projectId = 'demo-mauriexam';
 const adminApp = initializeAdminApp({ projectId }, `single-device-admin-${Date.now()}`);
@@ -33,8 +35,10 @@ async function client(name) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   const functions = getFunctions(app, 'us-central1');
   connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
   await signInWithEmailAndPassword(auth, email, password);
-  return { auth, claim: httpsCallable(functions, 'claimCandidateSession') };
+  return { auth, db, claim: httpsCallable(functions, 'claimCandidateSession') };
 }
 
 before(async () => {
@@ -53,6 +57,7 @@ test('successive devices receive unique generations and only the latest is store
   const a = await client(`single-device-a-${Date.now()}`);
   const b = await client(`single-device-b-${Date.now()}`);
   const first = await a.claim({ deviceId: 'device-a', deviceLabel: 'Android · Chrome' });
+  await signInWithCustomToken(a.auth, first.data.customToken);
   const second = await b.claim({ deviceId: 'device-b', deviceLabel: 'iPhone · Safari' });
   assert.deepEqual([first.data.generation, second.data.generation], [1, 2]);
   assert.equal((await adminDb.collection('candidates').doc(uid).get()).data().sessionGeneration, 2);
@@ -61,6 +66,15 @@ test('successive devices receive unique generations and only the latest is store
   const claims = (await b.auth.currentUser.getIdTokenResult(true)).claims;
   assert.equal(claims.candidateSession, true);
   assert.equal(claims.sessionGeneration, 2);
+  await assertSucceeds(getDoc(doc(b.db, 'candidates', uid)));
+  await assertFails(getDoc(doc(a.db, 'candidates', uid)));
+
+  await adminDb.collection('attempts').doc('session-owned-attempt').set({
+    candidateUid: uid, trackId: 'session-track', status: 'in_progress',
+    startedAt: new Date(), timeLimitMinutes: 60, questions: [], answers: {},
+  });
+  await assertSucceeds(updateDoc(doc(b.db, 'attempts', 'session-owned-attempt'), { answers: { q: ['a'] } }));
+  await assertFails(updateDoc(doc(a.db, 'attempts', 'session-owned-attempt'), { answers: { q: ['b'] } }));
 });
 
 test('concurrent claims serialize into unique generations', async () => {

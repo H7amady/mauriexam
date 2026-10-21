@@ -40,6 +40,9 @@ before(async () => {
 
   adminApp = initAdminApp({ projectId: PROJECT_ID }, 'sample-mvp-test-admin');
   adminDb = getAdminFirestore(adminApp);
+  await adminDb.collection('candidates').doc('real-candidate').set({
+    phone: '22220000000', sessionGeneration: 1,
+  });
 
   await adminDb.collection('questions').doc(SAMPLE_Q_ID).set({
     trackId: 'sample-mvp-track', status: 'approved', weight: 1.2,
@@ -79,7 +82,9 @@ describe('firestore.rules: questions/{questionId} sampleEligible public-read car
   });
 
   it('a real signed-in candidate still reads the full bank unchanged', async () => {
-    const db = testEnv.authenticatedContext('real-candidate').firestore();
+    const db = testEnv.authenticatedContext('real-candidate', {
+      candidateSession: true, sessionGeneration: 1,
+    }).firestore();
     await assertSucceeds(getDoc(doc(db, 'questions', REGULAR_Q_ID)));
     await assertSucceeds(getDoc(doc(db, 'questions', SAMPLE_Q_ID)));
   });

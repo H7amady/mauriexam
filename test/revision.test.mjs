@@ -37,6 +37,8 @@ describe('revision-core.js validateRevisionSheet (pure, no emulator)', () => {
       howToUse: [],
       glossary: [],
       distinctionCards: [],
+      writtenPrompts: [],
+      interviewQuestions: [],
       sections: [
         { category: 'القانون المدني', title: '', bullets: ['نقطة أولى', 'نقطة ثانية'],
           sources: [{ label: 'الجريدة الرسمية', url: 'https://example.mr/jo' }] },
@@ -207,11 +209,15 @@ describe('firestore.rules: trackRevisionSheets/{trackId} is gated by active, non
   });
 
   async function seedActivation(uid, fields) {
-    await adminDb.collection('candidates').doc(uid).set({ phone: `2222${uid}`.slice(0, 11), createdAt: Timestamp.now() });
+    await adminDb.collection('candidates').doc(uid).set({ phone: `2222${uid}`.slice(0, 11), createdAt: Timestamp.now(), sessionGeneration: 1 });
     await adminDb.collection('candidates').doc(uid).collection('activations').doc(TRACK_ID).set({
       trackId: TRACK_ID, createdAt: Timestamp.now(), ...fields,
     });
   }
+
+  const candidateDb = uid => testEnv.authenticatedContext(uid, {
+    candidateSession: true, sessionGeneration: 1,
+  }).firestore();
 
   it('an admin can read and write the sheet', async () => {
     const adminCtxDb = testEnv.authenticatedContext('revision-admin-1', { admin: true }).firestore();
@@ -224,27 +230,27 @@ describe('firestore.rules: trackRevisionSheets/{trackId} is gated by active, non
   it('a candidate with an active, non-expired activation can read the sheet', async () => {
     const uid = 'revision-active-candidate';
     await seedActivation(uid, { status: 'active' });
-    const ctxDb = testEnv.authenticatedContext(uid).firestore();
+    const ctxDb = candidateDb(uid);
     const snap = await assertSucceeds(getDoc(doc(ctxDb, 'trackRevisionSheets', TRACK_ID)));
     assert.equal(snap.data().title, 'ورقة اختبار');
   });
 
   it('a candidate with no activation at all cannot read the sheet', async () => {
-    const ctxDb = testEnv.authenticatedContext('revision-no-activation-candidate').firestore();
+    const ctxDb = candidateDb('revision-no-activation-candidate');
     await assertFails(getDoc(doc(ctxDb, 'trackRevisionSheets', TRACK_ID)));
   });
 
   it('a candidate whose access window already expired cannot read the sheet', async () => {
     const uid = 'revision-expired-candidate';
     await seedActivation(uid, { status: 'active', accessWindowEnd: Timestamp.fromMillis(Date.now() - 60000) });
-    const ctxDb = testEnv.authenticatedContext(uid).firestore();
+    const ctxDb = candidateDb(uid);
     await assertFails(getDoc(doc(ctxDb, 'trackRevisionSheets', TRACK_ID)));
   });
 
   it('a candidate whose activation was turned inactive cannot read the sheet', async () => {
     const uid = 'revision-inactive-candidate';
     await seedActivation(uid, { status: 'inactive' });
-    const ctxDb = testEnv.authenticatedContext(uid).firestore();
+    const ctxDb = candidateDb(uid);
     await assertFails(getDoc(doc(ctxDb, 'trackRevisionSheets', TRACK_ID)));
   });
 
@@ -258,7 +264,7 @@ describe('firestore.rules: trackRevisionSheets/{trackId} is gated by active, non
   it('an activated (non-admin) candidate cannot write to the sheet', async () => {
     const uid = 'revision-write-denied-candidate';
     await seedActivation(uid, { status: 'active' });
-    const ctxDb = testEnv.authenticatedContext(uid).firestore();
+    const ctxDb = candidateDb(uid);
     await assertFails(setDoc(doc(ctxDb, 'trackRevisionSheets', TRACK_ID), { title: 'forged', sections: [] }));
   });
 });

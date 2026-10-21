@@ -33,6 +33,16 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.admin == true;
     }
 
+    function hasCurrentCandidateSession(uid) {
+      return isOwner(uid) && !isAnonymous() &&
+        request.auth.token.candidateSession == true &&
+        request.auth.token.sessionGeneration is int &&
+        exists(/databases/$(database)/documents/candidates/$(uid)) &&
+        get(/databases/$(database)/documents/candidates/$(uid)).data.sessionGeneration is int &&
+        request.auth.token.sessionGeneration ==
+          get(/databases/$(database)/documents/candidates/$(uid)).data.sessionGeneration;
+    }
+
     // Story 3.1 (review-gate hardening): reads a candidate's own
     // activations/{trackId} data for use inside another collection's rule
     // (the attempts/{attemptId} create rule below). Firestore's rules
@@ -186,14 +196,15 @@ service cloud.firestore {
     // never by any candidate-facing code path.
     match /trackRevisionSheets/{trackId} {
       allow read: if isAdmin() ||
-        (isSignedIn() && !isAnonymous() && isActiveNonExpiredActivation(request.auth.uid, trackId));
+        (hasCurrentCandidateSession(request.auth.uid) && isActiveNonExpiredActivation(request.auth.uid, trackId));
       allow write: if isAdmin();
     }
 
     match /privateQuestionBanks/{trackId}/questions/{questionId} {
       allow read: if isAdmin() ||
         (isPrivateTrack(get(/databases/$(database)/documents/tracks/$(trackId)).data) &&
-         ownsPrivateTrack(get(/databases/$(database)/documents/tracks/$(trackId)).data));
+         ownsPrivateTrack(get(/databases/$(database)/documents/tracks/$(trackId)).data) &&
+         hasCurrentCandidateSession(request.auth.uid));
       allow write: if isAdmin();
     }
 
@@ -233,7 +244,7 @@ service cloud.firestore {
       // doc directly by ID only ever sees that same small, curated set —
       // exactly the 2-3 questions the operator chose to show for free,
       // never a path to the other ~99% of the bank.
-      allow read: if (isSignedIn() && !isAnonymous()) || resource.data.sampleEligible == true;
+      allow read: if (isSignedIn() && !isAnonymous() && hasCurrentCandidateSession(request.auth.uid)) || resource.data.sampleEligible == true;
       allow write: if isAdmin();
     }
 
@@ -256,8 +267,8 @@ service cloud.firestore {
       // find/resume an in-progress Attempt on reload: Firestore validates a
       // `list`/query request against a rule like this by checking the
       // query's own constraints, not by reading data first.
-      allow read: if isSignedIn() &&
-        (resource.data.candidateUid == request.auth.uid || isAdmin());
+      allow read: if isAdmin() ||
+        (resource.data.candidateUid == request.auth.uid && hasCurrentCandidateSession(request.auth.uid));
 
       // [FIXED] Was `if false` in the abandoned draft (see block comment
       // above). The owning Candidate may create their own Attempt directly.
@@ -282,7 +293,7 @@ service cloud.firestore {
       // client-side `assertActivationCanStartAttempt` alone: a direct
       // Firestore write that skips exam-core.js entirely must not be able
       // to ignore an expired window or exhausted credits.
-      allow create: if isSignedIn() &&
+      allow create: if hasCurrentCandidateSession(request.auth.uid) &&
         (canCreateExamAttempt(request.resource.data) || canCreateChapterReviewAttempt(request.resource.data));
 
       // AD-4: while `status == 'in_progress'`, the owning Candidate may
@@ -296,7 +307,7 @@ service cloud.firestore {
       // Story 3.3's client-side scoring will need to write
       // `status`/`resultSummary`/`review` directly from the Candidate's own
       // session — that story reopens this rule when it needs to.
-      allow update: if isSignedIn() &&
+      allow update: if hasCurrentCandidateSession(request.auth.uid) &&
         resource.data.candidateUid == request.auth.uid &&
         resource.data.status == 'in_progress' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers']) &&
@@ -313,7 +324,7 @@ service cloud.firestore {
       // correctness). `answers` is deliberately excluded from
       // affectedKeys() here: a submit call never touches answers, so this
       // path can't be used to sneak in a late answer change alongside it.
-      allow update: if isSignedIn() &&
+      allow update: if hasCurrentCandidateSession(request.auth.uid) &&
         resource.data.candidateUid == request.auth.uid &&
         resource.data.status == 'in_progress' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'submittedAt', 'score']) &&
@@ -338,7 +349,7 @@ service cloud.firestore {
       // admin write access to this document is still denied (`allow update:
       // if false` below is unchanged), and a non-admin candidate still only
       // ever sees their own document.
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if hasCurrentCandidateSession(uid) || isAdmin();
 
       // Rework (spec-1-1-1-3, AD-13): admin-created accounts only — there is
       // no Candidate-authored create path at all any more. The admin
@@ -355,10 +366,11 @@ service cloud.firestore {
       // themselves was the writer; the writer is now the admin, whose own
       // Auth email has no relationship to the candidate's phone number.
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['phone', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['phone', 'createdAt', 'sessionGeneration'])
         && request.resource.data.phone is string
         && request.resource.data.phone.size() > 0
         && request.resource.data.phone.size() <= 20
+        && request.resource.data.sessionGeneration == 0
         && request.resource.data.createdAt == request.time;
 
       // No self-update/delete of the profile in this story.
@@ -377,7 +389,7 @@ service cloud.firestore {
         // covers direct per-document admin reads. A non-admin candidate is
         // unaffected: isOwner(uid) still denies them read access to anyone
         // else's activation.
-        allow read: if isOwner(uid) || isAdmin();
+        allow read: if hasCurrentCandidateSession(uid) || isAdmin();
 
         // Rework (spec-1-1-1-3, AD-13): admin-only create — no
         // Candidate-authored create path at all. An activation is created
@@ -485,7 +497,7 @@ service cloud.firestore {
         // (assertActivationCanStartAttempt). This does not weaken AD-13 for
         // any of the admin-only fields (status, accessWindowEnd) — those
         // remain reachable only via the isAdmin() rule above.
-        allow update: if isOwner(uid)
+        allow update: if hasCurrentCandidateSession(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['inProgressAttemptId', 'attemptCreditsRemaining'])
           && (!('inProgressAttemptId' in resource.data) || resource.data.inProgressAttemptId == null)
@@ -511,7 +523,7 @@ service cloud.firestore {
         // AD-16 already accepts everywhere else in this model; the worst
         // case is a Candidate unlocking their own next attempt slightly
         // early, not a cross-candidate or scoring-integrity issue.
-        allow update: if isOwner(uid)
+        allow update: if hasCurrentCandidateSession(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inProgressAttemptId'])
           && resource.data.inProgressAttemptId is string
           && resource.data.inProgressAttemptId.size() > 0

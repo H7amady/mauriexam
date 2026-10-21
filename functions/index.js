@@ -106,7 +106,7 @@ export const createCandidate = onCall(async (request) => {
       profileExists: async (uid) => (await db.collection('candidates').doc(uid).get()).exists,
       writeCandidateAndActivation: async (payload) => {
         const batch = db.batch();
-        batch.set(db.collection('candidates').doc(payload.uid), { phone: payload.phone, createdAt: FieldValue.serverTimestamp() });
+        batch.set(db.collection('candidates').doc(payload.uid), { phone: payload.phone, createdAt: FieldValue.serverTimestamp(), sessionGeneration: 0 });
         const activation = { trackId: payload.trackId, status: 'active', createdAt: FieldValue.serverTimestamp() };
         if (payload.attemptCreditsRemaining != null) activation.attemptCreditsRemaining = payload.attemptCreditsRemaining;
         if (payload.accessWindowEndMillis != null) activation.accessWindowEnd = new Date(payload.accessWindowEndMillis);

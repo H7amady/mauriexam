@@ -181,6 +181,7 @@ export async function createCandidateAccount({
     batch.set(doc(db, 'candidates', uid), {
       phone,
       createdAt: serverTimestamp(),
+      sessionGeneration: 0,
     });
     batch.set(doc(db, 'candidates', uid, 'activations', trackId), activationData);
     await batch.commit();

@@ -122,6 +122,11 @@ before(async () => {
       port: 8080,
     },
   });
+  const authenticatedContext = testEnv.authenticatedContext.bind(testEnv);
+  testEnv.authenticatedContext = (uid, claims = {}) => authenticatedContext(uid,
+    claims.admin === true || claims.firebase?.sign_in_provider === 'anonymous'
+      ? claims
+      : { candidateSession: true, sessionGeneration: 0, ...claims });
 
   adminApp = initAdminApp({ projectId: PROJECT_ID }, 'activation-test-admin');
   adminDb = getAdminFirestore(adminApp);
@@ -164,6 +169,7 @@ async function seedActiveCandidate(uid, phone, { accessWindowEnd, attemptCredits
   await adminDb.collection('candidates').doc(uid).set({
     phone,
     createdAt: Timestamp.now(),
+    sessionGeneration: 0,
   });
   const data = { trackId: TRACK_ID, status: 'active', createdAt: Timestamp.now() };
   if (accessWindowEnd) data.accessWindowEnd = accessWindowEnd;
@@ -354,7 +360,7 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
       const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-1', { admin: true }).firestore();
 
       await assertSucceeds(
-        setDoc(doc(adminCtxDb, 'candidates', uid), { phone: '22221000005', createdAt: serverTimestamp() })
+        setDoc(doc(adminCtxDb, 'candidates', uid), { phone: '22221000005', createdAt: serverTimestamp(), sessionGeneration: 0 })
       );
       await assertSucceeds(
         setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
@@ -396,7 +402,7 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
     it("denies an admin create with any status other than 'active'", async () => {
       const uid = 'fr1-rules-admin-badstatus-uid';
       const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-2', { admin: true }).firestore();
-      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000007', createdAt: Timestamp.now() });
+      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000007', createdAt: Timestamp.now(), sessionGeneration: 0 });
 
       await assertFails(
         setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
@@ -415,7 +421,7 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
       const accessWindowEnd = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
 
       await assertSucceeds(
-        setDoc(doc(adminCtxDb, 'candidates', uid), { phone: '22221000013', createdAt: serverTimestamp() })
+        setDoc(doc(adminCtxDb, 'candidates', uid), { phone: '22221000013', createdAt: serverTimestamp(), sessionGeneration: 0 })
       );
       await assertSucceeds(
         setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
@@ -436,7 +442,7 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
     it('denies an admin create with a negative attemptCreditsRemaining', async () => {
       const uid = 'fr1-rules-admin-create-negativecredits-uid';
       const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-4', { admin: true }).firestore();
-      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000014', createdAt: Timestamp.now() });
+      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000014', createdAt: Timestamp.now(), sessionGeneration: 0 });
 
       await assertFails(
         setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
@@ -451,7 +457,7 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
     it('denies an admin create with a non-timestamp accessWindowEnd', async () => {
       const uid = 'fr1-rules-admin-create-badwindow-uid';
       const adminCtxDb = testEnv.authenticatedContext('fr1-rules-admin-5', { admin: true }).firestore();
-      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000015', createdAt: Timestamp.now() });
+      await adminDb.collection('candidates').doc(uid).set({ phone: '22221000015', createdAt: Timestamp.now(), sessionGeneration: 0 });
 
       await assertFails(
         setDoc(doc(adminCtxDb, 'candidates', uid, 'activations', TRACK_ID), {
@@ -595,6 +601,7 @@ describe('FR-3 Admin Manages an Existing Candidate\'s Access (AD-13)', () => {
       await adminDb.collection('candidates').doc(uid).set({
         phone: '22220000016',
         createdAt: Timestamp.now(),
+        sessionGeneration: 0,
       });
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-grant-1', { admin: true }).firestore();
 
@@ -1139,6 +1146,9 @@ describe('Free-trial feature: anonymous sessions cannot read the questions colle
   });
 
   it('still allows a real (non-anonymous) signed-in candidate to read a question document', async () => {
+    await adminDb.collection('candidates').doc('trial-real-uid').set({
+      phone: '22221111111', sessionGeneration: 0,
+    });
     const questionRef = adminDb.collection('questions').doc('trial-rule-test-question-2');
     await questionRef.set({
       trackId: TRACK_ID,

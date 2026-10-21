@@ -214,6 +214,11 @@ before(async () => {
       port: 8080,
     },
   });
+  const authenticatedContext = testEnv.authenticatedContext.bind(testEnv);
+  testEnv.authenticatedContext = (uid, claims = {}) => authenticatedContext(uid,
+    claims.admin === true || claims.firebase?.sign_in_provider === 'anonymous'
+      ? claims
+      : { candidateSession: true, sessionGeneration: 1, ...claims });
 
   adminApp = initAdminApp({ projectId: PROJECT_ID }, 'exam-test-admin');
   adminDb = getAdminFirestore(adminApp);
@@ -267,7 +272,7 @@ it('paid proportional policy preserves credits, resumes snapshots and covers the
   const bank=fixture.questions.filter(q=>q.status==='approved');
   const batch=adminDb.batch();
   batch.set(trackRef,{...fixture.track,weightDrawPolicy:{mode:'invalid'}});
-  batch.set(adminDb.doc(`candidates/${uid}`),{phone:'22241111111'});
+  batch.set(adminDb.doc(`candidates/${uid}`),{phone:'22241111111',sessionGeneration:1});
   batch.set(activation,{trackId,status:'active',attemptCreditsRemaining:2,inProgressAttemptId:null});
   for(const q of bank)batch.set(adminDb.doc(`questions/policy-${q.id}`),{...q,trackId});
   await batch.commit();
@@ -314,6 +319,9 @@ it('private owner can start, resume, submit and reuse unlimited activation; anot
     published: false, trialEnabled: false, categoryQuotas: { a: 1 }, timeLimitMinutes: 120 });
   for (const candidate of [uid, other]) await adminDb.doc(`candidates/${candidate}/activations/${trackId}`).set({
     trackId, status: 'active', ...(candidate === other ? { attemptCreditsRemaining: 2 } : {}),
+  });
+  for (const candidate of [uid, other]) await adminDb.doc(`candidates/${candidate}`).set({
+    phone: `2222${candidate}`.slice(0, 11), sessionGeneration: 1,
   });
   await adminDb.doc(`privateQuestionBanks/${trackId}/questions/private-q`).set({
     trackId, category: 'a', status: 'approved', weight: 1.8,
@@ -409,6 +417,7 @@ async function seedActiveCandidate(
   await adminDb.collection('candidates').doc(uid).set({
     phone: `2222${uid}`.slice(0, 11),
     createdAt: Timestamp.now(),
+    sessionGeneration: 1,
   });
   const data = { trackId: TRACK_ID, status: 'active', createdAt: Timestamp.now() };
   if (accessWindowEnd) data.accessWindowEnd = accessWindowEnd;
@@ -1051,6 +1060,7 @@ describe('Non-owner reads/writes an Attempt', () => {
 describe('Firestore Rules: questions readable by any signed-in Candidate (AD-16 tradeoff)', () => {
   it('allows a signed-in Candidate to read a question document, including correctAnswers/feedback', async () => {
     const uid = 'exam-questions-read-uid';
+    await adminDb.collection('candidates').doc(uid).set({ phone: '22223333333', sessionGeneration: 1 });
     const candidateDb = testEnv.authenticatedContext(uid).firestore();
     const snap = await adminDb.collection('questions').where('trackId', '==', TRACK_ID).limit(1).get();
     const questionId = snap.docs[0].id;
@@ -1077,7 +1087,7 @@ describe('Firestore Rules: attempts create is scoped to the owning, actually-act
   it('denies creating an attempts document for a Track the Candidate holds no activation for', async () => {
     const uid = 'exam-no-activation-uid';
     // Candidate profile exists, but no activations/{TRACK_ID} document.
-    await adminDb.collection('candidates').doc(uid).set({ phone: '22229999999', createdAt: Timestamp.now() });
+    await adminDb.collection('candidates').doc(uid).set({ phone: '22229999999', createdAt: Timestamp.now(), sessionGeneration: 1 });
     const candidateDb = testEnv.authenticatedContext(uid).firestore();
 
     await assertFails(
