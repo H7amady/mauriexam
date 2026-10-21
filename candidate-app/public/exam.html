@@ -2,9 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
+  <script>
+    try {
+      if (localStorage.getItem('mauriexam-ui-lang') === 'fr') {
+        document.documentElement.lang = 'fr';
+        document.documentElement.dir = 'ltr';
+      }
+    } catch {}
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <script type="module" src="./offline.js"></script>
   <link rel="icon" type="image/png" href="./favicon-32.png" />
   <title>محاكاة الامتحان - Mauriexam</title>
+  <meta name="robots" content="noindex" />
   <style>
     :root {
       color-scheme: light;
@@ -57,6 +68,33 @@
       gap: 0.75rem;
     }
 
+    /* Same fix as trial.html's own #top-bar-home (operator feedback,
+       2026-09-20: "no getting back buttons or navigating back home") — an
+       in-progress exam autosaves every answer as it's checked, so leaving
+       via this is always safe; the browser's own beforeunload prompt still
+       warns if anything is genuinely unsynced. Previously the only way back
+       to the dashboard was the browser's own back button, which isn't
+       always an obvious or reliable affordance in a page-navigation site. */
+    #top-bar-home {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 999px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    #top-bar-home:hover,
+    #top-bar-home:focus-visible {
+      background: var(--card-bg);
+      color: var(--ink);
+    }
+
     h1 {
       font-size: 1.15rem;
       margin: 0;
@@ -65,6 +103,26 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    /* On a narrow phone, the logo + a longer track name + the timer pill
+       don't all fit on one row — the title used to just truncate to "…",
+       hiding which exam this even is. Below this width, let the title drop
+       to its own full-width row (wrapping normally, not truncated) instead
+       of squeezing into whatever space is left beside the timer. */
+    @media (max-width: 480px) {
+      .top-bar {
+        flex-wrap: wrap;
+      }
+
+      h1 {
+        order: 3;
+        flex: 1 1 100%;
+        overflow: visible;
+        text-overflow: unset;
+        white-space: normal;
+        margin-top: 0.35rem;
+      }
     }
 
     #timer {
@@ -215,6 +273,14 @@
       line-height: 1.4;
     }
 
+    /* Plain "a. "/"b. " prefix matching the real ministry portal's own
+       review-screen convention — see the option-building code's comment. */
+    .option-letter {
+      flex-shrink: 0;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
     .save-indicator {
       font-size: 0.8rem;
       color: var(--saved-ink);
@@ -225,27 +291,100 @@
     [hidden] {
       display: none !important;
     }
+
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle-button {
+      min-height: 1.9rem;
+      padding: 0 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 0;
+      background: var(--card-bg);
+      color: var(--muted);
+    }
+
+    .lang-toggle-button[disabled] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      opacity: 1;
+      cursor: default;
+    }
+
+    /* Shown instead of the normal question list/timer when a Candidate
+       reopens an attempt whose deadline already passed long ago — see
+       exam.js's own staleExpiry comment for why this needs to be a distinct,
+       explicit-confirmation screen rather than silently auto-submitting the
+       instant the page loads (operator investigation, 2026-09-20: several
+       candidates reopening an abandoned attempt hours/days later got an
+       immediate, unexplained "0/20" with no warning, indistinguishable from
+       the earlier data-loss bug from their own perspective). */
+    #stale-expiry-screen {
+      background: var(--card-bg);
+      border: 1px solid var(--timer-expired-ink);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+
+    #stale-expiry-screen p {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin: 0 0 1rem;
+    }
+
+    #stale-expiry-submit-button {
+      width: 100%;
+      min-height: 3rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      background: var(--timer-expired-ink);
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    #stale-expiry-submit-button:disabled {
+      opacity: 0.7;
+      cursor: default;
+    }
   </style>
 </head>
 <body>
   <main>
     <div class="top-bar">
       <img class="logo" src="./icon.png" alt="Mauriexam" />
-      <h1 id="track-name">محاكاة الامتحان</h1>
+      <h1 id="track-name" data-i18n="exam.pageTitle">محاكاة الامتحان</h1>
       <span id="timer" hidden></span>
+      <div id="exam-lang-toggle"></div>
+      <a id="top-bar-home" href="./index.html" data-i18n-aria-label="common.home" data-i18n-title="common.home" title="العودة إلى الصفحة الرئيسية" aria-label="العودة إلى الصفحة الرئيسية">🏠</a>
     </div>
 
     <div id="load-error" class="message" role="alert" hidden></div>
     <div id="load-info" hidden>
       <img src="./logo-full.png" alt="Mauriexam" />
-      <p>جارٍ التحميل…</p>
+      <p data-i18n="common.loading">جارٍ التحميل…</p>
+    </div>
+
+    <div id="stale-expiry-screen" hidden>
+      <p id="stale-expiry-text"></p>
+      <button id="stale-expiry-submit-button" type="button" data-i18n="exam.submitNow">تسجيل النتيجة الآن</button>
     </div>
 
     <div id="questions"></div>
 
     <div id="submit-bar" class="submit-bar" hidden>
       <div id="submit-error" class="message" role="alert" hidden></div>
-      <button id="submit-button" type="button">إنهاء المحاولة</button>
+      <button id="submit-button" type="button" data-i18n="exam.finish">إنهاء المحاولة</button>
     </div>
   </main>
 
@@ -253,16 +392,28 @@
     Import map (AD-8: no bundler) — same pattern as index.html: maps the bare
     specifiers used by exam-core.js/exam-draw.js/exam.js to the equivalent
     gstatic.com CDN builds so this stays a zero-build-step static page.
+
+    es-module-shims polyfills native <script type="importmap"> support for
+    Safari/iOS Safari < 16.4 (released March 2023) — without it, every
+    module script below silently fails to resolve its bare specifiers on an
+    older Safari and the page hangs forever on its loading state (root cause
+    of reported "can't access the site on Safari" complaints, 2026-09-11).
+    Safari >= 16.4 and every other modern browser already support import
+    maps natively; the shim detects that and does nothing in that case, so
+    this is safe to load unconditionally.
   -->
+  <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
   <script type="importmap">
     {
       "imports": {
         "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
         "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
-        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js",
+        "firebase/functions": "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js"
       }
     }
   </script>
+  <link rel="modulepreload" href="./firebase-config.js" />
   <script type="module" src="./exam.js"></script>
 </body>
 </html>

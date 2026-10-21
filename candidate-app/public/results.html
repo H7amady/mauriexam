@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <script type="module" src="./offline.js"></script>
   <link rel="icon" type="image/png" href="./favicon-32.png" />
   <title>تفاصيل المحاولة - Mauriexam</title>
+  <meta name="robots" content="noindex" />
   <style>
     :root {
       color-scheme: light;
@@ -64,18 +67,27 @@
       flex-shrink: 0;
     }
 
+    /* Same icon style as exam.html/review.html/revision.html/trial.html
+       (operator feedback, 2026-09-20) — was previously a bordered text
+       button; unified for consistency across every candidate-facing page. */
     .home-link {
       flex-shrink: 0;
-      text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--accent);
-      border: 1px solid var(--accent);
-      border-radius: 8px;
-      padding: 0.45rem 0.9rem;
-      min-height: 2.5rem;
       display: flex;
       align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 999px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    .home-link:hover,
+    .home-link:focus-visible {
+      background: var(--card-bg);
+      color: var(--ink);
     }
 
     h1 {
@@ -225,6 +237,14 @@
       border-radius: 10px;
     }
 
+    /* Plain "a. "/"b. " prefix matching the real ministry portal's own
+       review-screen convention — see the option-building code's comment. */
+    .option-letter {
+      flex-shrink: 0;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
     .option-checkbox {
       flex-shrink: 0;
     }
@@ -257,11 +277,6 @@
       border-color: var(--incorrect-ink);
     }
 
-    .option.missed-correct {
-      border-style: dashed;
-      border-color: var(--correct-ink);
-    }
-
     .feedback {
       margin-top: 0.85rem;
       padding-top: 0.75rem;
@@ -290,33 +305,73 @@
     [hidden] {
       display: none !important;
     }
+
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle-button {
+      min-height: 1.9rem;
+      padding: 0 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 0;
+      background: var(--card-bg);
+      color: var(--muted);
+    }
+
+    .lang-toggle-button[disabled] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      opacity: 1;
+      cursor: default;
+    }
   </style>
 </head>
 <body>
   <main>
     <div class="top-bar">
       <img class="logo" src="./icon.png" alt="Mauriexam" />
-      <h1 id="track-name">تفاصيل المحاولة</h1>
-      <a class="home-link" href="./index.html">الرئيسية</a>
+      <h1 id="track-name" data-i18n="results.pageTitle">تفاصيل المحاولة</h1>
+      <div id="results-lang-toggle"></div>
+      <a class="home-link" href="./index.html" data-i18n-aria-label="common.home" data-i18n-title="common.home" title="العودة إلى الصفحة الرئيسية" aria-label="العودة إلى الصفحة الرئيسية">🏠</a>
     </div>
 
     <div id="load-error" class="message" role="alert" hidden></div>
     <div id="load-info">
       <img src="./logo-full.png" alt="Mauriexam" />
-      <p>جارٍ التحميل…</p>
+      <p data-i18n="common.loading">جارٍ التحميل…</p>
     </div>
 
     <div id="summary"></div>
     <div id="questions"></div>
   </main>
 
-  <!-- Import map (AD-8: no bundler) — same pattern as exam.html/index.html. -->
+  <!--
+    Import map (AD-8: no bundler) — same pattern as exam.html/index.html.
+
+    es-module-shims polyfills native <script type="importmap"> support for
+    Safari/iOS Safari < 16.4 (released March 2023) — without it, every
+    module script below silently fails to resolve its bare specifiers on an
+    older Safari and the page hangs forever on its loading state (root cause
+    of reported "can't access the site on Safari" complaints, 2026-09-11).
+    Safari >= 16.4 and every other modern browser already support import
+    maps natively; the shim detects that and does nothing in that case, so
+    this is safe to load unconditionally.
+  -->
+  <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
   <script type="importmap">
     {
       "imports": {
         "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
         "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
-        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js",
+        "firebase/functions": "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js"
       }
     }
   </script>

@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <script>
+    try {
+      if (localStorage.getItem('mauriexam-ui-lang') === 'fr') {
+        document.documentElement.lang = 'fr';
+        document.documentElement.dir = 'ltr';
+      }
+    } catch {}
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <script type="module" src="./offline.js"></script>
+  <link rel="icon" type="image/png" href="./favicon-32.png" />
+  <title>عيّنة مجانية - Mauriexam</title>
+  <meta name="robots" content="noindex" />
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a1a2e;
+      --muted: #5a5a72;
+      --border: #d6d6e0;
+      --accent: #1e5fbf;
+      --accent-ink: #ffffff;
+      --error: #b3261e;
+      --error-bg: #fbe9e7;
+      --bg: #f5f6fa;
+      --card-bg: #ffffff;
+      --timer-bg: #e6f4ea;
+      --timer-ink: #1b5e20;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 0 0 3rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 36rem;
+      padding: 0 1rem;
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg);
+      padding: 1rem 0 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    #top-bar-home {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 999px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    #top-bar-home:hover,
+    #top-bar-home:focus-visible {
+      background: var(--card-bg);
+      color: var(--ink);
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 480px) {
+      .top-bar {
+        flex-wrap: wrap;
+      }
+
+      h1 {
+        order: 3;
+        flex: 1 1 100%;
+        overflow: visible;
+        text-overflow: unset;
+        white-space: normal;
+        margin-top: 0.35rem;
+      }
+    }
+
+    .message {
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-size: 0.95rem;
+      background: var(--error-bg);
+      color: var(--error);
+      margin-bottom: 1rem;
+    }
+
+    .question-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .question-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .question-number {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .weight-badge {
+      font-size: 0.85rem;
+      font-weight: 800;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+    }
+
+    .logo {
+      height: 3.25rem;
+      width: 3.25rem;
+      flex-shrink: 0;
+    }
+
+    #load-info {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      background: var(--bg);
+      border: none;
+      text-align: center;
+    }
+
+    #load-info img {
+      width: 11rem;
+      max-width: 60vw;
+      animation: loading-pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes loading-pulse {
+      0%, 100% { opacity: 0.55; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+
+    .question-text {
+      font-size: 1.05rem;
+      line-height: 1.5;
+      margin: 0 0 0.9rem;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-height: 3rem;
+      cursor: pointer;
+    }
+
+    .option input {
+      width: 1.25rem;
+      height: 1.25rem;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+
+    .option span {
+      line-height: 1.4;
+    }
+
+    .option-letter {
+      flex-shrink: 0;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .submit-bar {
+      position: sticky;
+      bottom: 0;
+      background: var(--bg);
+      padding: 0.75rem 0 1rem;
+    }
+
+    #finish-button {
+      width: 100%;
+      min-height: 3rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      cursor: pointer;
+    }
+
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(26, 26, 46, 0.55);
+      padding: 1rem;
+    }
+
+    .lock-card {
+      background: var(--card-bg);
+      max-height: calc(100vh - 2rem);
+      max-height: calc(100dvh - 2rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-radius: 16px;
+      padding: 1.75rem 1.5rem;
+      max-width: 26rem;
+      width: 100%;
+      text-align: center;
+    }
+
+    .lock-icon {
+      font-size: 2.25rem;
+      line-height: 1;
+      margin-bottom: 0.5rem;
+    }
+
+    .lock-card h2 {
+      font-size: 1.35rem;
+      margin: 0 0 0.4rem;
+    }
+
+    .lock-progress {
+      display: inline-block;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--timer-bg);
+      border-radius: 999px;
+      padding: 0.3rem 0.9rem;
+      margin: 0 0 0.9rem;
+    }
+
+    .lock-card p {
+      font-size: 0.95rem;
+      color: var(--muted);
+      line-height: 1.6;
+      margin: 0 0 1.25rem;
+    }
+
+    .lock-offer {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1.1rem;
+      text-align: start;
+    }
+
+    .lock-offer-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 0.5rem;
+    }
+
+    .lock-offer ul {
+      list-style: none;
+      margin: 0.3rem 0 0.9rem;
+      padding: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 2.1;
+    }
+
+    .lock-price {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--accent);
+      text-align: center;
+      border-top: 1px dashed var(--border);
+      padding-top: 0.75rem;
+    }
+
+    .full-trial-button {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      min-height: 3rem;
+      line-height: 3rem;
+      font-size: 1rem;
+      font-weight: 700;
+      border-radius: 8px;
+      background: var(--card-bg);
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+    }
+
+    .whatsapp-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: #25d366;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.05rem;
+      min-height: 3rem;
+      padding: 0 1.25rem;
+      border-radius: 8px;
+      width: 100%;
+    }
+
+    .whatsapp-button svg {
+      width: 1.25rem;
+      height: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .home-link {
+      display: block;
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle-button {
+      min-height: 1.9rem;
+      padding: 0 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 0;
+      background: var(--card-bg);
+      color: var(--muted);
+    }
+
+    .lang-toggle-button[disabled] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      opacity: 1;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top-bar">
+      <img class="logo" src="./icon.png" alt="Mauriexam" />
+      <h1 id="track-name" data-i18n="sample.pageTitle">عيّنة مجانية</h1>
+      <div id="sample-lang-toggle"></div>
+      <a id="top-bar-home" href="./index.html" data-i18n-aria-label="common.home" data-i18n-title="common.home" title="العودة إلى الصفحة الرئيسية" aria-label="العودة إلى الصفحة الرئيسية">🏠</a>
+    </div>
+
+    <div id="load-error" class="message" role="alert" hidden></div>
+    <div id="load-info" hidden>
+      <img src="./logo-full.png" alt="Mauriexam" />
+      <p data-i18n="sample.preparing">جارٍ التحضير…</p>
+    </div>
+
+    <div id="questions"></div>
+
+    <div id="submit-bar" class="submit-bar" hidden>
+      <button id="finish-button" type="button" data-i18n="sample.finish">إنهاء العيّنة</button>
+    </div>
+  </main>
+
+  <div id="lock-screen" hidden>
+    <div class="lock-card">
+      <div class="lock-icon" aria-hidden="true">🎯</div>
+      <h2 data-i18n="sample.lockTitle">🎯 جرّبت شكل الامتحان!</h2>
+      <p id="lock-progress" class="lock-progress"></p>
+      <p data-i18n="sample.lockBody">هذه لمحة سريعة فقط. جرّب تخصصات أخرى من الصفحة الرئيسية، أو خض تجربة مجانية كاملة (60 سؤالاً) لتكتشف مستواك الحقيقي.</p>
+      <a id="full-trial-link" class="full-trial-button" href="./trial.html" data-i18n="sample.tryFullTrial">🚀 جرّب الامتحان الكامل مجاناً</a>
+      <div class="lock-offer">
+        <div class="lock-offer-title" data-i18n="trial.offerTitle">🚀 الوصول الكامل</div>
+        <ul>
+          <li data-i18n="trial.offerBullet1">🎯 60 سؤالاً في كل محاولة</li>
+          <li data-i18n="trial.offerBullet2">📚 بنك أسئلة متنوع ومنظم</li>
+          <li data-i18n="trial.offerBullet3">⏱️ محاكاة واقعية لأجواء الامتحان</li>
+          <li data-i18n="trial.offerBullet6">📖 ورقات مراجعة ومراجعة خاصة لكل محور</li>
+          <li data-i18n="trial.offerBullet4">📊 نتيجة وتحليل لمستواك بعد إنهاء المحاولة</li>
+          <li data-i18n="trial.offerBullet5">🎯 شرح الإجابات واكتشاف نقاط قوتك وضعفك</li>
+        </ul>
+        <div class="lock-price" data-i18n="trial.offerPrice">💰 الاشتراك بـ 500 أوقية جديدة فقط</div>
+      </div>
+      <a class="whatsapp-button" href="https://wa.me/22243043191" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M17.47 14.38c-.29-.15-1.71-.85-1.98-.94-.27-.1-.46-.15-.66.15-.2.29-.76.94-.93 1.13-.17.2-.34.22-.63.07-.29-.15-1.22-.45-2.32-1.43-.86-.76-1.44-1.71-1.6-2-.17-.29-.02-.45.13-.6.13-.13.29-.34.44-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.51-.07-.15-.66-1.59-.9-2.18-.24-.57-.48-.5-.66-.5-.17-.01-.37-.01-.56-.01-.2 0-.51.07-.78.37-.27.29-1.02 1-1.02 2.43 0 1.43 1.05 2.82 1.19 3.01.15.2 2.06 3.14 4.99 4.4.7.3 1.24.48 1.67.61.7.22 1.34.19 1.84.12.56-.08 1.71-.7 1.96-1.37.24-.68.24-1.26.17-1.38-.07-.12-.26-.2-.55-.34z"/>
+          <path fill="currentColor" d="M12.02 2C6.5 2 2 6.48 2 12c0 1.85.5 3.58 1.36 5.07L2 22l5.08-1.33A9.96 9.96 0 0 0 12.02 22C17.55 22 22 17.52 22 12S17.55 2 12.02 2zm0 18.18c-1.66 0-3.2-.46-4.52-1.26l-.32-.19-3.02.79.8-2.94-.21-.31A8.17 8.17 0 0 1 3.82 12c0-4.53 3.68-8.2 8.2-8.2 4.53 0 8.2 3.67 8.2 8.2 0 4.52-3.67 8.18-8.2 8.18z"/>
+        </svg>
+        <span data-i18n="trial.subscribeNow">اشترك الآن: 43043191</span>
+      </a>
+      <a class="home-link" href="./index.html" data-i18n="common.home">العودة إلى الصفحة الرئيسية</a>
+    </div>
+  </div>
+
+  <!--
+    Import map (AD-8: no bundler) — same pattern as trial.html, minus
+    firebase/functions: this page does zero writes and needs no Cloud
+    Function, only public Firestore reads (spec-candidate-sample-mvp.md).
+  -->
+  <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+      }
+    }
+  </script>
+  <script type="module" src="./sample.js"></script>
+</body>
+</html>

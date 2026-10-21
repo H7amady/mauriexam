@@ -76,25 +76,55 @@ function mergeByCategory(files) {
   return byCategory;
 }
 
-/** Proportional quota allocation across categories, summing to exactly `total`. */
+/**
+ * Proportional quota allocation across categories, summing to exactly
+ * `total`, with every category guaranteed at least 1 slot.
+ *
+ * Bug found 2026-08-29 (muraqib-khazina-draft-a, after organic category
+ * growth across several sessions took it to 62 categories against a fixed
+ * 60-question exam): the previous version computed a plain largest-
+ * remainder allocation first (summing to exactly `total`) and only *then*
+ * applied `Math.max(1, quotas[i])` to guarantee a floor — but bumping an
+ * under-allocated category up to 1 *after* the sum was already exactly
+ * `total` pushes the real sum past `total`, silently inflating
+ * `questionCount`. Nobody noticed until draws already looked wrong.
+ * The fix: bake the minimum-1 guarantee into the allocation itself — give
+ * every category 1 slot first, then distribute only the *remaining*
+ * budget (`total - categories.length`) proportionally. That remaining
+ * budget goes negative once categories.length exceeds total, which is a
+ * real, mathematically unresolvable conflict (more categories than exam
+ * slots — no algorithm can give every category ≥1 slot without exceeding
+ * the total), so this throws instead of silently zeroing categories or
+ * inflating the total. When it throws, merge or retire categories until
+ * `categories.length <= total`, then re-run.
+ */
 function allocateQuotas(byCategory, total) {
   const categories = [...byCategory.keys()];
   const counts = categories.map((c) => byCategory.get(c).length);
+
+  if (categories.length > total) {
+    throw new Error(
+      `${categories.length} categories but only ${total} exam slots — cannot guarantee ` +
+      `1 slot per category. Merge or retire categories before allocating quotas.`
+    );
+  }
+
+  const remaining = total - categories.length; // budget left after the guaranteed 1 each
   const grandTotal = counts.reduce((a, b) => a + b, 0);
-  const raw = counts.map((c) => (total * c) / grandTotal);
+  const raw = counts.map((c) => (remaining * c) / grandTotal);
   const floors = raw.map(Math.floor);
-  let remaining = total - floors.reduce((a, b) => a + b, 0);
+  let leftover = remaining - floors.reduce((a, b) => a + b, 0);
   // Distribute leftover quota to the categories with the largest fractional
   // remainder first, so the quotas sum to exactly `total`.
   const order = raw
     .map((v, i) => ({ i, frac: v - floors[i] }))
     .sort((a, b) => b.frac - a.frac);
-  const quotas = [...floors];
-  for (let k = 0; k < remaining; k += 1) quotas[order[k].i] += 1;
+  const extra = [...floors];
+  for (let k = 0; k < leftover; k += 1) extra[order[k].i] += 1;
 
   const result = {};
   categories.forEach((c, i) => {
-    result[c] = Math.max(1, quotas[i]); // every category gets at least 1 slot
+    result[c] = 1 + extra[i];
   });
   return result;
 }
@@ -113,7 +143,12 @@ function buildQuestionDoc(category, source) {
       text: bilingual(text),
     })),
     correctAnswers: source.correct,
-    explanation: bilingual(''), // not present in source banks — empty, not fabricated
+    // Earlier banks had no authored explanation field, so this stayed empty
+    // rather than fabricate one. muraqib-daraib-draft-a (2026-08-29) is the
+    // first bank authored with a real, source-grounded explanation per
+    // question (question-quality-rubric rule #12) -- pass it through when
+    // present, and fall back to empty (not fabricated) when it isn't.
+    explanation: bilingual(source.explanation || ''),
     createdAt: Timestamp.now(),
   };
 }

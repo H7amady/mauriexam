@@ -46,6 +46,12 @@ export function scoreQuestion(question, selectedOptionIds) {
     fraction,
     weight,
     pointsEarned: fraction * weight,
+    // results.js reads this to know which boxes to render as checked (bug
+    // found 2026-09-13: it was never here, so every option on the results
+    // page rendered as unselected regardless of what the candidate actually
+    // picked — a partially-correct answer showed no way to tell *why* it
+    // lost points, since the wrongly-checked option never appeared marked).
+    selected: [...(selectedOptionIds || [])],
   };
 }
 

@@ -1,0 +1,14 @@
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { resolveTarget } from './lib/target-project.mjs';
+const { projectId } = resolveTarget();
+const app = initializeApp({ projectId });
+const db = getFirestore(app);
+const snap = await db.collection('questions').where('trackId','==','mufawad-shabab').limit(2).get();
+snap.forEach(d => console.log(d.id, JSON.stringify(d.data(), null, 2)));
+const cats = await db.collection('questions').where('trackId','==','mufawad-shabab').get();
+const catSet = new Set();
+cats.forEach(d => catSet.add(d.data().category));
+console.log('CATEGORIES:', [...catSet]);
+console.log('TOTAL:', cats.size);
+process.exit(0);

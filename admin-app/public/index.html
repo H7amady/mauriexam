@@ -153,6 +153,28 @@
       margin: 0.25rem 0;
     }
 
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .history-row-score {
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
     .success-box code {
       font-size: 1rem;
       font-weight: 700;
@@ -182,8 +204,103 @@
       border-top: 1px dashed var(--border);
     }
 
+    .stats-row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      flex: 1 1 9rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
     [hidden] {
       display: none !important;
+    }
+
+    /* Collapsible cards (mobile-first): each admin section is a native
+       <details> so the home screen isn't one long forced scroll on a phone
+       — closed sections stay fully functional (JS still updates their
+       contents in the background), they're just visually collapsed. */
+    details.card > summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      min-height: 2rem;
+    }
+
+    details.card > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.card > summary h2 {
+      margin: 0;
+    }
+
+    details.card > summary::after {
+      content: '▾';
+      flex-shrink: 0;
+      color: var(--muted);
+      font-size: 1.1rem;
+      transition: transform 0.15s ease;
+    }
+
+    details.card:not([open]) > summary::after {
+      transform: rotate(-90deg);
+    }
+
+    details.card[open] > summary {
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 0.85rem;
+      }
+
+      .card {
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border-radius: 10px;
+      }
+
+      .top-bar {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .field-row > div {
+        flex: 1 1 100%;
+      }
+
+      .stat-box {
+        flex: 1 1 calc(50% - 0.375rem);
+      }
+
+      form.stack button[type="submit"],
+      .lookup-row {
+        max-width: none;
+      }
     }
   </style>
 </head>
@@ -217,8 +334,47 @@
         </div>
       </div>
 
-      <section class="card">
-        <h2>إنشاء مترشح جديد</h2>
+      <details class="card">
+        <summary><h2>لوحة المؤشرات</h2></summary>
+        <div id="analytics-error" class="message" role="alert" hidden></div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-value" id="analytics-visits-today">—</div>
+            <div class="stat-label">زيارات اليوم</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="analytics-visits-total">—</div>
+            <div class="stat-label">إجمالي الزيارات</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="analytics-active-students">—</div>
+            <div class="stat-label">مترشحون نشطون</div>
+          </div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary><h2>إدارة المسارات (نشر / إلغاء نشر)</h2></summary>
+        <p class="hint" style="margin-top: -0.5rem; font-size: 0.8rem; color: var(--muted);">
+          إلغاء نشر مسار يخفيه فقط عن التجربة المجانية العامة وقوائم المسارات المنشورة — لا يوقف وصول أي مترشح مُفعَّل عليه بالفعل. لإيقاف مترشح بعينه استخدم "إدارة صلاحية وصول مترشح حالي" أدناه.
+        </p>
+        <div id="tracks-management-error" class="message" role="alert" hidden></div>
+        <div style="overflow-x: auto;">
+          <table id="tracks-management-table" style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+            <thead>
+              <tr style="text-align: right; border-bottom: 1px solid var(--border);">
+                <th style="padding: 0.4rem;">المسار</th>
+                <th style="padding: 0.4rem;">الحالة</th>
+                <th style="padding: 0.4rem;">إجراء</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary><h2>إنشاء مترشح جديد</h2></summary>
         <form id="create-candidate-form" class="stack" novalidate>
           <div id="create-error" class="message" role="alert" hidden></div>
 
@@ -245,7 +401,7 @@
             </div>
           </div>
           <p class="hint" style="margin-top: -0.5rem; font-size: 0.8rem; color: var(--muted);">
-            يجب تحديد أحد الحقلين على الأقل: نافذة الوصول أو عدد المحاولات المتاحة.
+            اتركهما فارغين لوصول نشط بلا حد — يمكنك إيقاف الوصول لاحقاً من قسم إدارة الصلاحية أدناه في أي وقت.
           </p>
 
           <button type="submit">إنشاء المترشح</button>
@@ -253,13 +409,14 @@
 
         <div id="create-result" class="success-box" role="status" hidden>
           <p>تم إنشاء حساب المترشح وتفعيله.</p>
+          <p>المسار: <strong id="create-result-track"></strong></p>
           <p>رقم الهاتف: <strong id="create-result-phone"></strong></p>
           <p>كلمة المرور (تظهر مرة واحدة فقط — قم بإبلاغ المترشح بها الآن): <code id="create-result-password"></code></p>
         </div>
-      </section>
+      </details>
 
-      <section class="card">
-        <h2>إدارة صلاحية وصول مترشح حالي</h2>
+      <details class="card" open>
+        <summary><h2>إدارة صلاحية وصول مترشح حالي</h2></summary>
 
         <form id="lookup-form" class="lookup-row" novalidate>
           <input id="lookup-phone" name="lookupPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف" aria-label="رقم الهاتف للبحث" required />
@@ -269,6 +426,29 @@
 
         <div id="topup-section" hidden>
           <p>المترشح: <strong id="topup-candidate-label"></strong></p>
+
+          <div id="candidate-profile-section" style="margin-bottom: 1.25rem;">
+            <h3 style="font-size: 0.95rem; margin: 0 0 0.6rem;">ملف المترشح — كل الامتحانات</h3>
+            <p id="candidate-profile-empty" class="hint" style="font-size: 0.85rem; color: var(--muted);" hidden>
+              لم يُفعَّل أي مسار لهذا المترشح بعد. استخدم النموذج أدناه لتفعيل أول مسار له.
+            </p>
+            <div style="overflow-x: auto;">
+              <table id="candidate-profile-table" hidden style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <thead>
+                  <tr style="text-align: right; border-bottom: 1px solid var(--border);">
+                    <th style="padding: 0.4rem;">المسار</th>
+                    <th style="padding: 0.4rem;">الحالة</th>
+                    <th style="padding: 0.4rem;">المحاولات المتبقية</th>
+                    <th style="padding: 0.4rem;">صالح حتى</th>
+                    <th style="padding: 0.4rem;">امتحان جارٍ؟</th>
+                    <th style="padding: 0.4rem;">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
           <form id="topup-form" class="stack" novalidate>
             <div id="topup-error" class="message" role="alert" hidden></div>
 
@@ -279,22 +459,74 @@
               </select>
             </div>
 
+            <div id="topup-current-status" class="hint" style="font-size: 0.85rem; color: var(--muted);"></div>
+            <button id="topup-toggle-status-button" type="button" hidden style="margin-bottom: 0.5rem;"></button>
+
             <div class="field-row">
               <div>
-                <label for="topup-access-window">نهاية نافذة الوصول</label>
+                <label for="topup-access-window">نهاية نافذة الوصول الجديدة</label>
                 <input id="topup-access-window" name="accessWindowEnd" type="date" />
               </div>
               <div>
-                <label for="topup-attempt-credits">عدد المحاولات المتاحة</label>
-                <input id="topup-attempt-credits" name="attemptCreditsRemaining" type="number" min="0" step="1" />
+                <label for="topup-attempt-credits">محاولات إضافية (تُضاف إلى الرصيد الحالي)</label>
+                <input id="topup-attempt-credits" name="attemptCreditsRemaining" type="number" min="0" step="1" placeholder="مثال: 3" />
               </div>
             </div>
+            <p class="hint" style="margin-top: -0.5rem; font-size: 0.8rem; color: var(--muted);">
+              اترك حقل المحاولات فارغاً لعدم التغيير. الرقم المُدخل يُضاف إلى الرصيد الحالي، وليس رصيداً جديداً يحل محله.
+            </p>
 
             <button type="submit">تحديث الصلاحية</button>
           </form>
           <div id="topup-success" class="success-box" role="status" hidden>تم تحديث الصلاحية.</div>
         </div>
-      </section>
+
+        <div id="candidate-history-section" hidden style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px dashed var(--border);">
+          <h3 style="font-size: 0.95rem; margin: 0 0 0.6rem;">سجل المحاولات المكتملة</h3>
+          <p id="candidate-history-empty" class="hint" style="font-size: 0.85rem; color: var(--muted);" hidden>
+            لا توجد محاولات مكتملة لهذا المترشح بعد.
+          </p>
+          <div id="candidate-history-list" class="history-list"></div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary><h2>قائمة المترشحين حسب المسار</h2></summary>
+
+        <div class="field-row" style="align-items: flex-end;">
+          <div>
+            <label for="list-track">المسار</label>
+            <select id="list-track" name="listTrack" required>
+              <option value="" disabled selected>جارٍ التحميل…</option>
+            </select>
+          </div>
+          <div style="flex: 0 0 auto;">
+            <button id="list-load-button" type="button">تحميل القائمة</button>
+          </div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; margin-top: 0.5rem;">
+          <input id="list-only-remaining" type="checkbox" checked style="width: auto;" />
+          إظهار من لديهم محاولات متبقية فقط (أكثر من صفر)
+        </label>
+
+        <div id="list-error" class="message" role="alert" hidden style="margin-top: 0.75rem;"></div>
+        <p id="list-empty" style="margin-top: 0.75rem; color: var(--muted);" hidden>لا يوجد مترشحون مطابقون.</p>
+
+        <div style="overflow-x: auto; margin-top: 0.75rem;">
+          <table id="list-table" hidden style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+            <thead>
+              <tr style="text-align: right; border-bottom: 1px solid var(--border);">
+                <th style="padding: 0.4rem;">رقم الهاتف</th>
+                <th style="padding: 0.4rem;">الحالة</th>
+                <th style="padding: 0.4rem;">المحاولات المتبقية</th>
+                <th style="padding: 0.4rem;">صالح حتى</th>
+                <th style="padding: 0.4rem;">امتحان جارٍ؟</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
     </section>
   </main>
 
@@ -307,13 +539,24 @@
     test/activation.test.mjs uses in Node (resolved there via node_modules
     instead). Must appear before any module script that uses these
     specifiers.
+
+    es-module-shims polyfills native <script type="importmap"> support for
+    Safari/iOS Safari < 16.4 (released March 2023) — without it, admin.js
+    silently fails to resolve its bare specifiers on an older Safari and the
+    page hangs forever on load (same root cause found and fixed on
+    candidate-app's pages, 2026-09-11/12). Safari >= 16.4 and every other
+    modern browser already support import maps natively; the shim detects
+    that and does nothing in that case, so this is safe to load
+    unconditionally.
   -->
+  <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
   <script type="importmap">
     {
       "imports": {
         "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
         "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
-        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js",
+          "firebase/functions": "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js"
       }
     }
   </script>

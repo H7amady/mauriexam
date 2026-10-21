@@ -73,9 +73,22 @@ const { classifyActivation, loadCandidateActivations, mapActivationDoc } = await
 const candidateAlias = await import('../candidate-app/public/alias.js');
 const adminAlias = await import('../admin-app/public/alias.js');
 const { buildAliasEmail } = adminAlias;
-const { activateCandidate, createCandidateAccount, findCandidateByPhone, loadTracks } = await import(
-  '../admin-app/public/admin-core.js'
-);
+const {
+  activateCandidate,
+  setActivationStatus,
+  createActivationForCandidate,
+  createCandidateAccount,
+  findCandidateByPhone,
+  loadTracks,
+  // Aliased: candidate-app/public/status-core.js (imported above) exports a
+  // same-named, independently-implemented function of its own (AD-7's
+  // "separate deployable units, small intentional duplicates" pattern) —
+  // this is admin-core.js's copy specifically.
+  loadCandidateActivations: loadCandidateActivationsAdmin,
+  computeIncrementedCredits,
+  loadActivationsForTrack,
+  attachCandidatePhones,
+} = await import('../admin-app/public/admin-core.js');
 
 const PROJECT_ID = 'demo-mauriexam';
 const RULES_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'firestore.rules');
@@ -208,16 +221,27 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
   });
 
   describe('neither limit supplied', () => {
-    it('rejects the call before any Auth or Firestore write, matching activateCandidate\'s own guard', async () => {
+    // 2026-09-14 (operator request): "active, unlimited, until turned off"
+    // is now a fully valid, deliberate grant — the try-count/window limits
+    // are optional, not a prerequisite for activation. This replaces the
+    // old test asserting createCandidateAccount rejected this shape.
+    it('creates a real active activation with neither accessWindowEnd nor attemptCreditsRemaining set', async () => {
       const phone = '22221000002';
       const adminCtxDb = testEnv.authenticatedContext('fr1-admin-2', { admin: true }).firestore();
 
-      await assert.rejects(
-        () => createCandidateAccount({ provisioningAuth, db: adminCtxDb, phone, trackId: TRACK_ID }),
-        /يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل/
-      );
+      const result = await createCandidateAccount({ provisioningAuth, db: adminCtxDb, phone, trackId: TRACK_ID });
 
-      await assert.rejects(() => adminAuth.getUserByEmail(buildAliasEmail(phone)));
+      const stored = await readActivationAdmin(result.uid);
+      assert.equal(stored.status, 'active');
+      assert.equal('accessWindowEnd' in stored, false);
+      assert.equal('attemptCreditsRemaining' in stored, false);
+
+      // No Admin-SDK cleanup here — see the 'duplicate phone' describe
+      // block's comment just below: this local emulator's Admin SDK
+      // consistently can't see a Client-SDK-created account (a documented,
+      // accepted local-only limitation, not a real bug), so
+      // `adminAuth.deleteUser` would spuriously fail here exactly like
+      // `adminAuth.listUsers()` does there.
     });
   });
 
@@ -563,19 +587,117 @@ describe('FR-3 Admin Manages an Existing Candidate\'s Access (AD-13)', () => {
     });
   });
 
-  describe("activateCandidate's own guard (shared by creation and top-up)", () => {
-    it('rejects a call that sets neither field, before any Firestore write', async () => {
+  describe('admin grants an existing candidate a Track they have no activation for yet', () => {
+    it('creates a fresh active activation document (createActivationForCandidate)', async () => {
+      const uid = 'activation-admin-grant-new-track-uid';
+      // A candidates/{uid} profile doc but deliberately NO activations/{TRACK_ID}
+      // doc yet — the exact gap activateCandidate's updateDoc() can't cover.
+      await adminDb.collection('candidates').doc(uid).set({
+        phone: '22220000016',
+        createdAt: Timestamp.now(),
+      });
+      const adminCtxDb = testEnv.authenticatedContext('activation-admin-grant-1', { admin: true }).firestore();
+
+      await assertSucceeds(
+        createActivationForCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID, attemptCreditsRemaining: 7 })
+      );
+
+      const stored = await readActivationAdmin(uid);
+      assert.equal(stored.status, 'active');
+      assert.equal(stored.trackId, TRACK_ID);
+      assert.equal(stored.attemptCreditsRemaining, 7);
+      assert.ok(stored.createdAt, 'createdAt should be set on the new document');
+    });
+
+    it('creates a fresh active activation with neither field set (active, unlimited, until turned off)', async () => {
+      const uid = 'activation-admin-grant-neither-uid';
+      const adminCtxDb = testEnv.authenticatedContext('activation-admin-grant-2', { admin: true }).firestore();
+
+      await assertSucceeds(createActivationForCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID }));
+
+      const stored = await readActivationAdmin(uid);
+      assert.equal(stored.status, 'active');
+      assert.equal('accessWindowEnd' in stored, false);
+      assert.equal('attemptCreditsRemaining' in stored, false);
+    });
+
+    it('denies a non-admin candidate granting themselves a new Track activation', async () => {
+      const uid = 'activation-owner-grant-denied-uid';
+      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
+
+      await assertFails(
+        createActivationForCandidate({ db: ownerCtxDb, uid, trackId: TRACK_ID, attemptCreditsRemaining: 3 })
+      );
+
+      const stored = await readActivationAdmin(uid);
+      assert.equal(stored, undefined, 'no document should have been created');
+    });
+  });
+
+  describe('activateCandidate with neither field set', () => {
+    it('is a plain no-op reactivation (status stays/becomes active; no limits touched)', async () => {
       const uid = 'activation-admin-neither-uid';
       await seedActiveCandidate(uid, '22220000012');
       const adminCtxDb = testEnv.authenticatedContext('activation-admin-neither', { admin: true }).firestore();
 
-      await assert.rejects(
-        () => activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID }),
-        /يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل/
-      );
+      await assertSucceeds(activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID }));
 
       const stored = await readActivationAdmin(uid);
-      assert.equal(stored.status, 'active', 'no document change should occur');
+      assert.equal(stored.status, 'active');
+      assert.equal('accessWindowEnd' in stored, false);
+      assert.equal('attemptCreditsRemaining' in stored, false);
+    });
+  });
+
+  describe("the admin's manual on/off switch (setActivationStatus)", () => {
+    it('deactivates an active candidate, then reactivates them, without touching attemptCreditsRemaining/accessWindowEnd', async () => {
+      const uid = 'activation-toggle-uid';
+      const window = Timestamp.fromDate(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000));
+      await seedActiveCandidate(uid, '22220000018', { attemptCreditsRemaining: 4, accessWindowEnd: window });
+      const adminCtxDb = testEnv.authenticatedContext('activation-toggle-admin', { admin: true }).firestore();
+
+      await assertSucceeds(setActivationStatus({ db: adminCtxDb, uid, trackId: TRACK_ID, active: false }));
+      let stored = await readActivationAdmin(uid);
+      assert.equal(stored.status, 'inactive');
+      assert.equal(stored.attemptCreditsRemaining, 4);
+      assert.ok(stored.accessWindowEnd);
+
+      await assertSucceeds(setActivationStatus({ db: adminCtxDb, uid, trackId: TRACK_ID, active: true }));
+      stored = await readActivationAdmin(uid);
+      assert.equal(stored.status, 'active');
+      assert.equal(stored.attemptCreditsRemaining, 4);
+      assert.ok(stored.accessWindowEnd);
+    });
+
+    it('denies the owning candidate from deactivating/reactivating themselves', async () => {
+      const uid = 'activation-toggle-owner-denied-uid';
+      await seedActiveCandidate(uid, '22220000019');
+      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
+
+      await assertFails(setActivationStatus({ db: ownerCtxDb, uid, trackId: TRACK_ID, active: false }));
+
+      const stored = await readActivationAdmin(uid);
+      assert.equal(stored.status, 'active');
+    });
+
+    it("a deactivated candidate's attempt-creation is denied by firestore.rules (isActiveNonExpiredActivation)", async () => {
+      const uid = 'activation-toggle-blocks-attempt-uid';
+      await seedActiveCandidate(uid, '22220000020');
+      const adminCtxDb = testEnv.authenticatedContext('activation-toggle-blocks-admin', { admin: true }).firestore();
+      await assertSucceeds(setActivationStatus({ db: adminCtxDb, uid, trackId: TRACK_ID, active: false }));
+
+      const ownerCtxDb = testEnv.authenticatedContext(uid).firestore();
+      await assertFails(
+        setDoc(doc(ownerCtxDb, 'attempts', 'activation-toggle-blocks-attempt'), {
+          candidateUid: uid,
+          trackId: TRACK_ID,
+          status: 'in_progress',
+          startedAt: serverTimestamp(),
+          timeLimitMinutes: 60,
+          questions: [],
+          answers: {},
+        })
+      );
     });
   });
 
@@ -749,6 +871,91 @@ describe('FR-3 Admin Manages an Existing Candidate\'s Access (AD-13)', () => {
       );
     });
   });
+
+  describe('computeIncrementedCredits (pure) — top-up "add N more" semantics', () => {
+    it('adds the delta on top of an existing positive balance', () => {
+      assert.equal(computeIncrementedCredits(2, 3), 5);
+    });
+
+    it('treats a missing/null/undefined current balance as 0, not as unlimited or an error', () => {
+      assert.equal(computeIncrementedCredits(undefined, 4), 4);
+      assert.equal(computeIncrementedCredits(null, 4), 4);
+    });
+
+    it('adds correctly on top of an already-exhausted (0) balance', () => {
+      assert.equal(computeIncrementedCredits(0, 5), 5);
+    });
+
+    it('a delta of 0 leaves the current balance unchanged', () => {
+      assert.equal(computeIncrementedCredits(7, 0), 7);
+    });
+  });
+
+  describe('admin sees the candidate\'s current balance before topping up (the increment-mechanism fix)', () => {
+    it('loadCandidateActivations returns the Track activation with its current attemptCreditsRemaining/accessWindowEnd, for the top-up form\'s current-balance hint', async () => {
+      const uid = 'increment-fix-candidate-1';
+      const window = Timestamp.fromDate(new Date(Date.now() + 86_400_000));
+      await seedActiveCandidate(uid, '22222000001', { attemptCreditsRemaining: 2, accessWindowEnd: window });
+
+      const adminCtxDb = testEnv.authenticatedContext('increment-fix-admin-1', { admin: true }).firestore();
+      const activations = await loadCandidateActivationsAdmin(adminCtxDb, uid);
+      const mine = activations.find((a) => a.trackId === TRACK_ID);
+      assert.ok(mine, 'the seeded activation should be returned');
+      assert.equal(mine.attemptCreditsRemaining, 2);
+      assert.ok(mine.accessWindowEnd);
+    });
+
+    it('a genuine top-up (lookup current balance, then activateCandidate with the incremented total) actually adds to the existing balance rather than replacing it', async () => {
+      const uid = 'increment-fix-candidate-2';
+      await seedActiveCandidate(uid, '22222000002', { attemptCreditsRemaining: 2 });
+
+      const adminCtxDb = testEnv.authenticatedContext('increment-fix-admin-2', { admin: true }).firestore();
+      const [mine] = (await loadCandidateActivationsAdmin(adminCtxDb, uid)).filter((a) => a.trackId === TRACK_ID);
+      const newTotal = computeIncrementedCredits(mine.attemptCreditsRemaining, 3);
+      assert.equal(newTotal, 5, 'admin-console flow should compute 2 + 3 = 5, never overwrite down to 3');
+
+      await activateCandidate({ db: adminCtxDb, uid, trackId: TRACK_ID, attemptCreditsRemaining: newTotal });
+      const stored = await readActivationAdmin(uid);
+      assert.equal(stored.attemptCreditsRemaining, 5);
+    });
+  });
+
+  describe('admin lists candidates by Track (see who still has attempts remaining)', () => {
+    it('loadActivationsForTrack returns every candidate\'s activation for that Track, each annotated with the owning uid', async () => {
+      const uidA = 'list-fix-candidate-a';
+      const uidB = 'list-fix-candidate-b';
+      await seedActiveCandidate(uidA, '22223000001', { attemptCreditsRemaining: 3 });
+      await seedActiveCandidate(uidB, '22223000002', { attemptCreditsRemaining: 0 });
+
+      const adminCtxDb = testEnv.authenticatedContext('list-fix-admin-1', { admin: true }).firestore();
+      const activations = await loadActivationsForTrack(adminCtxDb, TRACK_ID);
+
+      const forA = activations.find((a) => a.uid === uidA);
+      const forB = activations.find((a) => a.uid === uidB);
+      assert.ok(forA, 'candidate A\'s activation should be present');
+      assert.ok(forB, 'candidate B\'s activation should be present');
+      assert.equal(forA.attemptCreditsRemaining, 3);
+      assert.equal(forB.attemptCreditsRemaining, 0);
+    });
+
+    it('attachCandidatePhones fills in each activation\'s phone number from candidates/{uid}', async () => {
+      const uid = 'list-fix-candidate-c';
+      await seedActiveCandidate(uid, '22223000003', { attemptCreditsRemaining: 1 });
+
+      const adminCtxDb = testEnv.authenticatedContext('list-fix-admin-2', { admin: true }).firestore();
+      const activations = await loadActivationsForTrack(adminCtxDb, TRACK_ID);
+      const withPhones = await attachCandidatePhones(adminCtxDb, activations);
+
+      const mine = withPhones.find((a) => a.uid === uid);
+      assert.ok(mine);
+      assert.equal(mine.phone, '22223000003');
+    });
+
+    it('denies a non-admin candidate from issuing the collectionGroup(activations) query the list view relies on', async () => {
+      const nonAdminCtxDb = testEnv.authenticatedContext('list-fix-nonadmin-uid').firestore();
+      await assertFails(loadActivationsForTrack(nonAdminCtxDb, TRACK_ID));
+    });
+  });
 });
 
 describe('FR-4 Candidate Views Own Activation Status', () => {
@@ -807,6 +1014,34 @@ describe('FR-4 Candidate Views Own Activation Status', () => {
         attemptCreditsRemaining: 0,
       });
       assert.equal(result.state, 'expired');
+    });
+
+    it('an unfinished Attempt (inProgressAttemptId set) shows in_progress even with zero credits remaining — resume, not exhausted', () => {
+      // Regression test: starting an Attempt decrements attemptCreditsRemaining
+      // immediately (exam-core.js), so a candidate who leaves without
+      // finishing their last credit's Attempt must still see a way back in,
+      // not a dead-end "exhausted" card.
+      const result = classifyActivation({
+        status: 'active',
+        attemptCreditsRemaining: 0,
+        inProgressAttemptId: 'attempt-1',
+      });
+      assert.deepEqual(result, { state: 'in_progress', inProgressAttemptId: 'attempt-1' });
+    });
+
+    it('an unfinished Attempt shows in_progress even after the access window has closed', () => {
+      const past = { toDate: () => new Date(Date.now() - 86_400_000) };
+      const result = classifyActivation({
+        status: 'active',
+        accessWindowEnd: past,
+        inProgressAttemptId: 'attempt-2',
+      });
+      assert.equal(result.state, 'in_progress');
+    });
+
+    it('an unfinished Attempt shows in_progress even when status is no longer active', () => {
+      const result = classifyActivation({ status: 'pending', inProgressAttemptId: 'attempt-3' });
+      assert.equal(result.state, 'in_progress');
     });
   });
 
@@ -879,5 +1114,45 @@ describe('FR-4 Candidate Views Own Activation Status', () => {
         unsubscribe();
       }
     });
+  });
+});
+
+describe('Free-trial feature: anonymous sessions cannot read the questions collection directly (AD-16 hardening)', () => {
+  it('denies an anonymous session reading a question document', async () => {
+    const questionRef = adminDb.collection('questions').doc('trial-rule-test-question');
+    await questionRef.set({
+      trackId: TRACK_ID,
+      category: 'general',
+      weight: 1.8,
+      status: 'approved',
+      question: { ar: 'سؤال اختباري' },
+      options: [{ optionId: 'a', text: { ar: 'خيار' } }],
+      correctAnswers: ['a'],
+      createdAt: Timestamp.now(),
+    });
+
+    const anonymousCtxDb = testEnv
+      .authenticatedContext('trial-anon-uid', { firebase: { sign_in_provider: 'anonymous' } })
+      .firestore();
+
+    await assertFails(getDoc(doc(anonymousCtxDb, 'questions', 'trial-rule-test-question')));
+  });
+
+  it('still allows a real (non-anonymous) signed-in candidate to read a question document', async () => {
+    const questionRef = adminDb.collection('questions').doc('trial-rule-test-question-2');
+    await questionRef.set({
+      trackId: TRACK_ID,
+      category: 'general',
+      weight: 1.8,
+      status: 'approved',
+      question: { ar: 'سؤال اختباري آخر' },
+      options: [{ optionId: 'a', text: { ar: 'خيار' } }],
+      correctAnswers: ['a'],
+      createdAt: Timestamp.now(),
+    });
+
+    const realCtxDb = testEnv.authenticatedContext('trial-real-uid').firestore();
+
+    await assertSucceeds(getDoc(doc(realCtxDb, 'questions', 'trial-rule-test-question-2')));
   });
 });

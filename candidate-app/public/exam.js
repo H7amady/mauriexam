@@ -21,8 +21,14 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
-import { startOrResumeAttempt, queueSaveAnswer, submitAttempt } from './exam-core.js';
+import { startOrResumeAttempt } from './exam-core.js';
 import { formatPoints } from './exam-score.js';
+import { deadlineOf, correctForClockSkew, attemptStorage } from './attempt-storage.js';
+import { openAttemptSession } from './attempt-session.js';
+import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
+
+applyTranslations();
+initLangToggle(document.getElementById('exam-lang-toggle'));
 
 const trackId = new URLSearchParams(location.search).get('track');
 
@@ -34,11 +40,29 @@ const questionsEl = document.getElementById('questions');
 const submitBarEl = document.getElementById('submit-bar');
 const submitButtonEl = document.getElementById('submit-button');
 const submitErrorEl = document.getElementById('submit-error');
+const staleExpiryScreenEl = document.getElementById('stale-expiry-screen');
+const staleExpiryTextEl = document.getElementById('stale-expiry-text');
+const staleExpirySubmitButtonEl = document.getElementById('stale-expiry-submit-button');
 
 let timerInterval = null;
 let currentAttemptId = null;
 let submitting = false;
 let confirmingSubmit = false;
+let session;
+let ownerUid;
+// Set once by onConflict, to the conflict's own type ('local'/'remote') —
+// used both as a flag and to tell the two types apart. Without this,
+// handleSubmit's own catch block piles a second, generic "اتصل بالإنترنت"
+// banner + a "retry" button on top of the conflict banner (operator report,
+// 2026-09-16, WhatsApp screenshot): retrying submit while a 'local' conflict
+// stands just repeats the exact same failure forever, and the retry
+// banner's "check your connection" advice is wrong for a data conflict —
+// overwhelming and misleading for a low-tech candidate at the exact moment
+// they thought they were done. A 'remote' conflict is different: pressing
+// "finish" is the one action that actually still works for it (see
+// attempt-session.js's own onConflict doc), so unlike 'local' it must not
+// hide the submit bar.
+let hasConflict = false;
 
 function showError(message) {
   loadErrorEl.textContent = message;
@@ -57,37 +81,43 @@ function showError(message) {
 function describeStartError(error) {
   switch (error?.code) {
     case 'access-window-expired':
-      return 'انتهت صلاحية النافذة الزمنية للوصول إلى هذا المسار. لا يمكنك بدء محاولة جديدة.';
+      return t('exam.startError.accessWindowExpired');
     case 'no-attempt-credits':
-      return 'لقد استنفدت عدد المحاولات المتاحة لهذا المسار. لا يمكنك بدء محاولة جديدة.';
+      return t('exam.startError.noCredits');
     case 'not-active':
-      return 'حسابك غير مفعل لهذا المسار.';
+      return t('exam.startError.notActive');
     case 'track-not-found':
-      return 'هذا المسار غير موجود.';
+      return t('exam.startError.trackNotFound');
     case 'invalid-activation':
-      return 'بيانات التفعيل الخاصة بحسابك غير صالحة. الرجاء التواصل مع الإدارة.';
+      return t('exam.startError.invalidActivation');
     case 'no-quota-configured':
     case 'insufficient-question-bank':
-      return 'هذا المسار غير جاهز حالياً لبدء محاولة. الرجاء التواصل مع الإدارة.';
+      return t('exam.startError.notReady');
     default:
       console.error('startOrResumeAttempt failed', error);
-      return 'تعذر بدء المحاولة. الرجاء المحاولة مرة أخرى لاحقاً.';
+      return t('exam.startError.generic');
   }
 }
 
-/** Renders whichever language variant is present, `ar` preferred (matches
- * status.js's getTrackName fallback pattern) — this story doesn't add a
- * language toggle (deferred-work.md: candidate-app is Arabic-only chrome
- * today across every existing screen). */
-function bilingual(map) {
-  return map?.ar || map?.fr || '';
-}
+const bilingual = resolveBilingual;
 
+/**
+ * Never shows a bare top-of-hour ":00" while time remains — e.g. a fresh
+ * 2-hour exam reads "1:60:00", not "2:00:00" (operator preference,
+ * 2026-09-21), then counts down normally from there (1:59:59, 1:59:58…,
+ * 1:00:00, then the same rule fires again: "60:00", 59:59…). Any exam under
+ * an hour never shows an hour segment at all, unchanged from before.
+ */
 function formatSeconds(totalSeconds) {
   const clamped = Math.max(0, Math.floor(totalSeconds));
-  const minutes = Math.floor(clamped / 60);
+  const totalMinutes = Math.floor(clamped / 60);
   const seconds = clamped % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  let hours = Math.floor(totalMinutes / 60);
+  let minutes = totalMinutes % 60;
+  if (minutes === 0 && hours > 0) { hours -= 1; minutes = 60; }
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 /**
@@ -97,11 +127,23 @@ function formatSeconds(totalSeconds) {
  * every page load/resume so it naturally reflects elapsed time even across
  * a reload. Story 3.3: hitting zero now calls `onExpire` exactly once
  * (auto-submit), instead of just freezing at 00:00.
+ *
+ * `freshlyStarted` (operator report, 2026-09-16: some iPhone candidates saw
+ * a brand-new exam auto-finish before they could answer anything) guards
+ * against the *device's own clock* being wrong: the whole draw-and-load
+ * flow for a just-created Attempt takes seconds, never anywhere near a real
+ * `timeLimitMinutes` (measured in hours), so a computed deadline that's
+ * already passed the instant this runs can only mean this device's
+ * `Date.now()` disagrees with the server's — not a legitimately elapsed
+ * exam. Rather than instantly ending an exam nobody got to take, this fails
+ * safe: treat "now" as the actual start and give the full duration. Never
+ * applied on a genuine resume (`freshlyStarted` false), where an already-
+ * expired deadline is exactly the real, intended end of a returning
+ * Candidate's time.
  */
-function startTimer(startedAt, timeLimitMinutes, onExpire) {
+function startTimer(startedAt, timeLimitMinutes, onExpire, freshlyStarted = false) {
   if (timerInterval) clearInterval(timerInterval);
-  const startDate = typeof startedAt?.toDate === 'function' ? startedAt.toDate() : new Date();
-  const endTime = startDate.getTime() + timeLimitMinutes * 60 * 1000;
+  const endTime = correctForClockSkew(deadlineOf({ startedAt, timeLimitMinutes }), timeLimitMinutes, freshlyStarted);
 
   timerEl.hidden = false;
   timerEl.classList.remove('expired');
@@ -118,13 +160,14 @@ function startTimer(startedAt, timeLimitMinutes, onExpire) {
     timerEl.textContent = formatSeconds(remainingSeconds);
   }
 
-  tick();
   timerInterval = setInterval(tick, 1000);
+  tick();
 }
 
 function renderQuestion(question, index, savedAnswers, attemptId) {
   const card = document.createElement('article');
   card.className = 'question-card';
+  card.dataset.questionId = question.questionId;
 
   const meta = document.createElement('div');
   meta.className = 'question-meta';
@@ -135,7 +178,7 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
   if (typeof question.weight === 'number') {
     const weightBadge = document.createElement('span');
     weightBadge.className = 'weight-badge';
-    weightBadge.textContent = `${formatPoints(question.weight)} نقطة`;
+    weightBadge.textContent = t('exam.pointsSuffix', { points: formatPoints(question.weight) });
     meta.appendChild(weightBadge);
   }
   card.appendChild(meta);
@@ -183,29 +226,53 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
       // actually made the selections, never overwritten by an
       // out-of-order network response for an earlier, now-stale selection.
       try {
-        await queueSaveAnswer(db, attemptId, question.questionId, Array.from(selected));
-        saveIndicator.textContent = 'تم الحفظ';
-        setTimeout(() => {
-          saveIndicator.textContent = '';
-        }, 1500);
+        await session.edit(question.questionId, Array.from(selected));
+        // No "Saved"/"Will send later" flicker on success — attempt-session.js's
+        // own design (2026-09-14) is that saving is silent and automatic;
+        // trial.js already dropped this, exam.js/review.js hadn't caught up
+        // (operator feedback, 2026-09-21: it read as noise, not reassurance).
+        saveIndicator.textContent = '';
       } catch (error) {
+        card.refreshAnswers(session.snapshot.data.answers);
         console.error('saveAnswer failed', error);
-        saveIndicator.textContent = 'تعذر حفظ الإجابة. الرجاء المحاولة مرة أخرى.';
+        saveIndicator.textContent = t('exam.saveAnswerFailed');
       }
     });
+
+    // `optionId` is already exactly "a".."e" throughout the data model —
+    // showing it as a plain letter prefix matches the real ministry portal's
+    // own review-screen convention (operator reference, 2026-09-13:
+    // candidature.cnc.gov.mr's Moodle-based "answernumber" labels), and
+    // lets a candidate refer to "خيار ج" unambiguously when asking for help.
+    const letter = document.createElement('span');
+    letter.className = 'option-letter';
+    letter.textContent = `${option.optionId}. `;
 
     const span = document.createElement('span');
     span.dir = 'auto';
     span.textContent = bilingual(option.text);
 
     label.appendChild(input);
+    label.appendChild(letter);
     label.appendChild(span);
     optionsList.appendChild(label);
   });
 
   card.appendChild(optionsList);
   card.appendChild(saveIndicator);
+  card.refreshAnswers = answers => {
+    selected.clear();
+    for (const id of answers?.[question.questionId] || []) selected.add(id);
+    card.querySelectorAll('input').forEach(input => { input.checked = selected.has(input.value); });
+  };
   return card;
+}
+
+function reconcileAnswers(s) {
+  if (currentAttemptId !== s.attemptId) return;
+  questionsEl.querySelectorAll('.question-card').forEach(card => card.refreshAnswers(s.data.answers));
+  const locked = s.pending || Date.now() >= s.deadline;
+  questionsEl.querySelectorAll('input').forEach(input => { input.disabled = locked; });
 }
 
 function renderQuestions(questions, savedAnswers, attemptId) {
@@ -224,10 +291,38 @@ function lockQuestions() {
 
 function resetSubmitButton() {
   confirmingSubmit = false;
-  submitButtonEl.textContent = 'إنهاء المحاولة';
+  submitButtonEl.textContent = t('exam.finish');
   submitButtonEl.classList.remove('confirm');
   submitButtonEl.disabled = false;
 }
+
+/**
+ * Shown instead of the normal countdown/submit-bar when a Candidate reopens
+ * an Attempt whose deadline already passed well before this page load (see
+ * `begin`'s own `staleExpiry` check) — an explicit, honest "your time ran
+ * out while you were away" screen requiring one tap to finalize, rather than
+ * `startTimer` silently auto-submitting the instant the page loads with no
+ * warning at all (operator investigation, 2026-09-20: candidates reopening
+ * an abandoned attempt hours/days later got an unexplained "0/20" that read,
+ * from their own side, identically to the earlier real data-loss bug — this
+ * doesn't change the eventual outcome, which was already decided by however
+ * many questions actually got answered before the deadline passed, it only
+ * makes sure the Candidate sees it coming instead of being surprised by it).
+ */
+function showStaleExpiryScreen(answeredCount, totalCount) {
+  staleExpiryTextEl.textContent = t('exam.timeUpWhileAway', { answered: answeredCount, total: totalCount });
+  staleExpiryScreenEl.hidden = false;
+}
+
+staleExpirySubmitButtonEl.addEventListener('click', async () => {
+  staleExpirySubmitButtonEl.disabled = true;
+  await handleSubmit({ auto: true });
+  // A real completion navigates away via onCompleted; still being here means
+  // it failed (e.g. offline) — resetSubmitButton() already surfaced a retry
+  // message via submitErrorEl (see the staleExpiry branch's own comment), so
+  // just let the candidate try this button again.
+  staleExpirySubmitButtonEl.disabled = false;
+});
 
 /**
  * Two-click same-page confirm (not a native `confirm()`, kept in-page for a
@@ -240,7 +335,7 @@ async function handleSubmit({ auto = false } = {}) {
 
   if (!auto && !confirmingSubmit) {
     confirmingSubmit = true;
-    submitButtonEl.textContent = 'اضغط مرة أخرى للتأكيد';
+    submitButtonEl.textContent = t('exam.confirmFinish');
     submitButtonEl.classList.add('confirm');
     return;
   }
@@ -248,17 +343,30 @@ async function handleSubmit({ auto = false } = {}) {
   submitting = true;
   submitErrorEl.hidden = true;
   submitButtonEl.disabled = true;
-  submitButtonEl.textContent = 'جارٍ الإنهاء…';
+  submitButtonEl.textContent = t('exam.finishing');
   lockQuestions();
 
   try {
-    await submitAttempt({ user: auth.currentUser, db, attemptId: currentAttemptId });
-    location.href = `./results.html?attempt=${encodeURIComponent(currentAttemptId)}`;
+    await session.submit();
+    if (session.snapshot.data.status !== 'completed') throw new Error('pending');
   } catch (error) {
     console.error('submitAttempt failed', error);
     submitting = false;
+    // A 'local' conflict already showed its own accurate, actionable message
+    // (reload the page) via onConflict/lockQuestions — offering a "retry"
+    // button here too would just repeat the exact same failure every time
+    // it's clicked (submit() keeps rejecting while a 'local' conflict
+    // stands) and its generic "check your connection" text is wrong for a
+    // data conflict, not a connectivity one. A 'remote' conflict, by
+    // contrast, no longer blocks submit at all (see attempt-sync.js) — if
+    // this catch block is still reached with hasConflict === 'remote',
+    // something else genuinely failed (e.g. a real connectivity blip), so
+    // the generic retry message below is accurate again and should show.
+    if (hasConflict === 'local') return;
     resetSubmitButton();
-    submitErrorEl.textContent = 'تعذر إنهاء المحاولة. الرجاء المحاولة مرة أخرى.';
+    confirmingSubmit = true;
+    submitButtonEl.textContent = t('exam.retryFinish');
+    submitErrorEl.textContent = t('exam.finishInFlight');
     submitErrorEl.hidden = false;
   }
 }
@@ -275,45 +383,126 @@ async function loadTrackName(id) {
 
 async function begin(user) {
   if (!trackId) {
-    showError('لم يتم تحديد المسار. الرجاء العودة والمحاولة عبر رابط صحيح.');
+    showError(t('common.trackNotSpecified'));
     return;
   }
 
   loadInfoEl.hidden = false;
   loadErrorEl.hidden = true;
 
-  trackNameEl.textContent = await loadTrackName(trackId);
+  // On a weak connection, startOrResumeAttempt's draw/resume round-trip can
+  // legitimately take a long time without ever actually failing — until
+  // now this screen just spun with no feedback and no way out short of the
+  // Candidate guessing to manually reload (operator feedback, 2026-09-12:
+  // "stuck loading screen" / "confusing" on slow connections). This doesn't
+  // assume failure (the request may still complete normally) — it only adds
+  // a hint plus an actual reload button once the wait has gone on a while,
+  // instead of silence.
+  const slowLoadTimer = setTimeout(() => {
+    if (loadInfoEl.hidden || document.getElementById('slow-load-hint')) return;
+    const hint = document.createElement('p');
+    hint.id = 'slow-load-hint';
+    hint.textContent = t('exam.slowLoad');
+    const retryButton = document.createElement('button');
+    retryButton.type = 'button';
+    retryButton.textContent = t('common.reload');
+    retryButton.addEventListener('click', () => location.reload());
+    loadInfoEl.append(hint, retryButton);
+  }, 8000);
+
+  trackNameEl.textContent = trackId;
+  if (navigator.onLine) void loadTrackName(trackId).then(name => { if (auth.currentUser?.uid === user.uid) trackNameEl.textContent = name; });
 
   try {
     // Resume-first (Code Map): the same drawn/shuffled snapshot and
     // previously-saved `answers` reappear unchanged on reload — this never
     // performs a fresh draw or creates a second attempts/{id} document for
     // an already-in-progress Candidate+Track pair.
-    const { attemptId, data } = await startOrResumeAttempt({ user, db, trackId });
+    session = await openAttemptSession({ user, db, trackId,
+      isCurrentUser: () => auth.currentUser?.uid === user.uid,
+      start: () => startOrResumeAttempt({ user, db, trackId }),
+      // `session.stop()` before navigating away in both branches below:
+      // otherwise openAttemptSession's own `beforeunload` guard (there to
+      // warn a candidate who tries to leave mid-answer) is still attached
+      // the moment `location.href` starts the actual navigation, and can
+      // fire the browser's native "leave this page?" prompt right as the
+      // candidate finishes — confusing for someone who just successfully
+      // submitted and has nothing left to lose (operator report, 2026-09-15).
+      onCompleted: s => { if (auth.currentUser?.uid === user.uid) { session.stop(); location.href = `./results.html?attempt=${encodeURIComponent(s.attemptId)}`; } },
+      onReconciled: reconcileAnswers,
+      // Hides the submit bar only for 'local' — a real dead end there (see
+      // handleSubmit's catch block); 'remote' leaves it visible since
+      // pressing it is the one thing that still works.
+      onConflict: (message, type) => { hasConflict = type; lockQuestions(); showError(message); if (type === 'local') submitBarEl.hidden = true; } });
+    if (auth.currentUser?.uid !== user.uid) { session.stop(); return; }
+    const { attemptId, data } = session.snapshot;
 
     if (data.status !== 'in_progress') {
       // Already completed (e.g. a stale/shared link) — nothing left to take,
       // point straight at the correction view instead of re-rendering a
       // locked, uneditable question list.
+      clearTimeout(slowLoadTimer);
+      session.stop();
       location.href = `./results.html?attempt=${encodeURIComponent(attemptId)}`;
       return;
     }
 
+    clearTimeout(slowLoadTimer);
     loadInfoEl.hidden = true;
     currentAttemptId = attemptId;
     renderQuestions(data.questions || [], data.answers || {}, attemptId);
+    // A conflict can already be known at this point (onConflict fires
+    // synchronously inside openAttemptSession itself, e.g. reopening a
+    // stale tab whose local copy already diverged from the server) — render
+    // the candidate's last-known answers read-only rather than unlocking
+    // them and starting a timer as if nothing happened. 'remote' still gets
+    // the submit bar (pressing it is the one thing that still works, and a
+    // countdown toward the same auto-submit would add nothing); 'local' gets
+    // neither, since onConflict already hid it.
+    if (hasConflict === 'local') { lockQuestions(); return; }
+    if (hasConflict === 'remote') { lockQuestions(); submitBarEl.hidden = false; return; }
+
+    // A resume (never a freshly-started attempt — correctForClockSkew
+    // already rescues that case) whose deadline had *already* passed before
+    // this page even loaded, and which isn't already mid-finishing
+    // (`pending`, handled just below): the candidate abandoned this attempt
+    // and is only now reopening it, possibly hours or days later. Rather
+    // than letting `startTimer`'s own first `tick()` silently auto-submit
+    // the instant the page loads, show an explicit screen first — see
+    // showStaleExpiryScreen's own doc for why.
+    const endTime = correctForClockSkew(deadlineOf(data), data.timeLimitMinutes, session.freshlyStarted);
+    if (!session.snapshot.pending && Date.now() >= endTime) {
+      lockQuestions();
+      const answeredCount = Object.keys(data.answers || {}).filter(id => (data.answers[id] || []).length > 0).length;
+      showStaleExpiryScreen(answeredCount, (data.questions || []).length);
+      // submitBarEl stays visible (submitButtonEl itself hidden) purely so
+      // handleSubmit's own existing failure path — resetSubmitButton() +
+      // submitErrorEl — has somewhere to actually surface a retry message;
+      // the dedicated stale-expiry button above is the only one the
+      // candidate can see or click.
+      submitBarEl.hidden = false;
+      submitButtonEl.hidden = true;
+      return;
+    }
+
     submitBarEl.hidden = false;
-    startTimer(data.startedAt, data.timeLimitMinutes, () => handleSubmit({ auto: true }));
+    startTimer(data.startedAt, data.timeLimitMinutes, () => handleSubmit({ auto: true }), session.freshlyStarted);
+    if (session.snapshot.pending) { lockQuestions(); void handleSubmit({ auto: true }); }
+    else void session.sync().catch(() => {});
   } catch (error) {
-    showError(describeStartError(error));
+    clearTimeout(slowLoadTimer);
+    showError(navigator.onLine ? describeStartError(error) : t('exam.noValidLocalCopy'));
   }
 }
 
 submitButtonEl.addEventListener('click', () => handleSubmit());
 
 onAuthStateChanged(auth, (user) => {
+  if (ownerUid && ownerUid !== user?.uid) { session?.stop(); clearInterval(timerInterval); questionsEl.replaceChildren(); submitBarEl.hidden = true; }
+  ownerUid = user?.uid;
   if (!user) {
-    showError('الرجاء تسجيل الدخول أولاً من الصفحة الرئيسية.');
+    void attemptStorage.clear().catch(() => {});
+    showError(t('common.signInFirst'));
     return;
   }
   begin(user);

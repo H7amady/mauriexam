@@ -6,7 +6,8 @@
 // Zone A only (AD-1): reading the signed-in candidate's own activations is
 // a direct client SDK -> Firestore read under Security Rules (isOwner).
 
-import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromServer, query, where } from 'firebase/firestore';
+import { compareCompletedAttempts } from './bank-coverage.js';
 
 /**
  * Maps a single activations/{trackId} document snapshot to the plain shape
@@ -39,10 +40,25 @@ export async function loadCandidateActivations(db, uid) {
 }
 
 /**
- * Classifies a single activation document into one of the three FR-4
+ * Classifies a single activation document into one of the six FR-4
  * display states (I/O & Edge-Case Matrix):
  *
- *  - 'pending'   — status isn't 'active' yet.
+ *  - 'in_progress' — the candidate already has an unfinished Attempt for
+ *                     this Track (`inProgressAttemptId` is set). Takes
+ *                     precedence over every other state below, including
+ *                     'pending'/'inactive' and a crossed window/credits
+ *                     limit — see rationale in the block comment further
+ *                     down.
+ *  - 'inactive'  — status is exactly 'inactive': the admin manually cut off
+ *                  a Candidate who *was* active (2026-09-14 — the operator's
+ *                  own on/off switch for access, independent of and not
+ *                  requiring either limit below; see setActivationStatus in
+ *                  admin-core.js). Distinct from 'pending' (which means
+ *                  "never activated yet") so the Candidate sees an accurate
+ *                  message rather than being told their account was never
+ *                  set up at all.
+ *  - 'pending'   — status isn't 'active' (or 'inactive') yet (and there's no
+ *                  in-progress Attempt).
  *  - 'active'    — status is 'active' and neither limit (if set) is crossed.
  *  - 'expired'   — status is 'active' but accessWindowEnd is at or before now
  *                  (the exact boundary instant counts as expired, not active).
@@ -50,16 +66,40 @@ export async function loadCandidateActivations(db, uid) {
  *
  * accessWindowEnd and attemptCreditsRemaining are independent, optional
  * limits (per epics.md: "an Access Window only, Attempt Credits only, or
- * both") — a limit that was never set is treated as "no limit on that
- * axis", not as already-expired/exhausted. If both limits are set and
- * crossed, 'expired' (the access-window reason) takes precedence, since a
- * closed access window is the more fundamental reason no new Attempt can
- * start.
+ * both, or neither") — a limit that was never set is treated as "no limit on
+ * that axis", not as already-expired/exhausted; an activation with neither
+ * limit set relies solely on status (active/inactive) to gate access. If
+ * both limits are set and crossed, 'expired' (the access-window reason)
+ * takes precedence, since a closed access window is the more fundamental
+ * reason no new Attempt can start.
  *
- * @param {{status?: string, accessWindowEnd?: unknown, attemptCreditsRemaining?: unknown}} activation
+ * @param {{status?: string, accessWindowEnd?: unknown, attemptCreditsRemaining?: unknown, inProgressAttemptId?: string|null}} activation
  * @param {Date} [now]
  */
 export function classifyActivation(activation, now = new Date()) {
+  // Bug this fixes: exam-core.js's startOrResumeAttempt decrements
+  // attemptCreditsRemaining (and can leave accessWindowEnd in the past by
+  // the time the candidate returns) the moment an Attempt *starts*, not
+  // when it's submitted. Without this check running first, a candidate who
+  // starts an Attempt and closes the tab before finishing — with their last
+  // credit, or right as their window closes — would come back to this page
+  // and see 'exhausted'/'expired' with no link back into their own
+  // still-fully-resumable-at-the-URL-level Attempt (exam.js's
+  // startOrResumeAttempt never re-checks window/credits on resume, only on
+  // a genuinely *new* Attempt) — stranding them outside the exam they
+  // legitimately already started and already paid a credit for. So: an
+  // in-progress Attempt always wins here, even over 'pending' (an admin
+  // could in principle flip status back off mid-Attempt; the Attempt is
+  // still just as resumable regardless, since exam.js's fast-path resume
+  // doesn't check status either).
+  if (activation?.inProgressAttemptId) {
+    return { state: 'in_progress', inProgressAttemptId: activation.inProgressAttemptId };
+  }
+
+  if (activation?.status === 'inactive') {
+    return { state: 'inactive' };
+  }
+
   if (activation?.status !== 'active') {
     return { state: 'pending' };
   }
@@ -100,6 +140,10 @@ export function mapAttemptDoc(docSnapshot) {
  * compare scores across (Story: attempt history). Scoped to `status ==
  * 'completed'` only: an `in_progress` Attempt isn't a "previous try" yet,
  * and exam.js/exam-core.js already own resuming it.
+ * Sort locally so legacy documents lacking submittedAt remain included.
+ * New draws require server confirmation; pending local writes never count.
+ * One query per new draw, reused to build all category priorities. Read cost
+ * grows with completed history; no persistent cache can safely replace it.
  *
  * The `where('candidateUid', '==', uid)` clause is also what authorizes
  * this as a Security-Rules-legal query (firestore.rules' attempts read
@@ -111,16 +155,15 @@ export function mapAttemptDoc(docSnapshot) {
  * @param {string} trackId
  * @returns {Promise<Array<{attemptId: string, submittedAt: unknown, score: {totalPoints: number, maxPoints: number, scaledOutOf20: number}, [key: string]: unknown}>>}
  */
-export async function loadCompletedAttempts(db, uid, trackId) {
+export async function loadCompletedAttempts(db, uid, trackId, { requireServer = false } = {}) {
   const attemptsQuery = query(
     collection(db, 'attempts'),
     where('candidateUid', '==', uid),
     where('trackId', '==', trackId),
-    where('status', '==', 'completed'),
-    orderBy('submittedAt', 'desc')
+    where('status', '==', 'completed')
   );
-  const snapshot = await getDocs(attemptsQuery);
-  return snapshot.docs.map(mapAttemptDoc);
+  const snapshot = await (requireServer ? getDocsFromServer : getDocs)(attemptsQuery);
+  return snapshot.docs.filter(doc => !doc.metadata.hasPendingWrites).map(mapAttemptDoc).sort((a, b) => compareCompletedAttempts(b, a));
 }
 
 function toDate(value) {

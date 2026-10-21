@@ -47,7 +47,8 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOS
 const { initializeTestEnvironment, assertSucceeds, assertFails } = await import(
   '@firebase/rules-unit-testing'
 );
-const { doc, getDoc, updateDoc, setDoc, serverTimestamp } = await import('firebase/firestore');
+const { doc, getDoc, getDocs, collection, updateDoc, setDoc, serverTimestamp } = await import('firebase/firestore');
+const { loadCompletedAttempts } = await import('../candidate-app/public/status-core.js');
 const { initializeApp: initAdminApp, deleteApp: deleteAdminApp } = await import(
   'firebase-admin/app'
 );
@@ -63,7 +64,126 @@ const {
   StartAttemptError,
   submitAttempt,
   SubmitAttemptError,
+  commitAttemptSnapshot,
 } = await import('../candidate-app/public/exam-core.js');
+const { snapshotOf } = await import('../candidate-app/public/attempt-storage.js');
+
+function registerOfflineIntegrationTests() {
+it('offline outbox drains latest choices before idempotent submit under existing rules', async () => {
+  const uid = 'offline-outbox-owner';
+  await seedActiveCandidate(uid, { attemptCreditsRemaining: 2 });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const started = await startOrResumeAttempt({ user: { uid }, db, trackId: TRACK_ID });
+  const snapshot = snapshotOf(uid, started.attemptId, started.data);
+  const q = snapshot.data.questions[0];
+  snapshot.data.answers = { [q.questionId]: [q.options[1].optionId] };
+  snapshot.dirty = true; snapshot.pending = true;
+  const saved = await commitAttemptSnapshot({ user: { uid }, db, snapshot });
+  assert.equal(saved.status, 'in_progress');
+  snapshot.baseAnswers = saved.answers; snapshot.dirty = false;
+  const completed = await commitAttemptSnapshot({ user: { uid }, db, snapshot });
+  assert.equal(completed.status, 'completed');
+  assert.deepEqual(completed.answers, snapshot.data.answers);
+  const again = await commitAttemptSnapshot({ user: { uid }, db, snapshot });
+  assert.deepEqual(again.score, completed.score);
+  const activation = await adminDb.collection('candidates').doc(uid).collection('activations').doc(TRACK_ID).get();
+  assert.equal(activation.data().attemptCreditsRemaining, 1);
+});
+
+it('offline replay detects newer remote answers without overwriting them', async () => {
+  const uid = 'offline-conflict-owner';
+  await seedActiveCandidate(uid, { attemptCreditsRemaining: 1 });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const started = await startOrResumeAttempt({ user: { uid }, db, trackId: TRACK_ID });
+  const snapshot = snapshotOf(uid, started.attemptId, started.data);
+  const q = snapshot.data.questions[0];
+  snapshot.data.answers = { [q.questionId]: [q.options[0].optionId] }; snapshot.dirty = true;
+  await saveAnswer(db, started.attemptId, q.questionId, [q.options[1].optionId]);
+  await assert.rejects(() => commitAttemptSnapshot({ user: { uid }, db, snapshot }), /remote-conflict/);
+});
+
+// 2026-09-16 (operator report + WhatsApp screenshot): the exact same
+// divergence, but while *finishing* (`pending: true`), must never throw
+// 'remote-conflict' — that error's only UI response was "reload the page",
+// which changes nothing about the divergence and just replays the identical
+// failure forever, permanently locking a candidate out of an exam they'd
+// already completed. A same-candidate final submit has no legitimate "other
+// write" to defer to, so this proceeds with local answers as authoritative.
+it('finishing (pending) proceeds with local answers instead of throwing on a divergent remote answer set, and actually completes', async () => {
+  const uid = 'offline-conflict-pending-owner';
+  await seedActiveCandidate(uid, { attemptCreditsRemaining: 1 });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const started = await startOrResumeAttempt({ user: { uid }, db, trackId: TRACK_ID });
+  const snapshot = snapshotOf(uid, started.attemptId, started.data);
+  const q = snapshot.data.questions[0];
+  snapshot.data.answers = { [q.questionId]: [q.options[0].optionId] }; snapshot.dirty = true; snapshot.pending = true;
+  await saveAnswer(db, started.attemptId, q.questionId, [q.options[1].optionId]);
+
+  const first = await commitAttemptSnapshot({ user: { uid }, db, snapshot });
+  assert.equal(first.status, 'in_progress', 'first call catches the remote answers up to local, matching the real sync loop\'s own retry');
+  assert.deepEqual(first.answers, snapshot.data.answers);
+
+  snapshot.baseAnswers = first.answers;
+  const second = await commitAttemptSnapshot({ user: { uid }, db, snapshot });
+  assert.equal(second.status, 'completed', 'the real attempt-sync.js loop immediately retries once answers-only catch-up landed, completing in the same sync() call');
+  assert.deepEqual(second.answers, snapshot.data.answers);
+});
+// 2026-09-17 (live production report: candidates finishing an exam getting a
+// zero score with "no response stored"): the first version of the fix above
+// used local answers as outright authoritative on finish — correct when the
+// divergence is *this* session's own unsynced edits, but wrong when the
+// divergence is a stale local snapshot (a second tab/device, or a reopened
+// tab whose own cache predates a different session's progress) that simply
+// never saw answers another session already synced. Finishing from that
+// stale session overwrote the server's richer answer map with its own
+// near-empty one, and the exam completed scored against the emptied map.
+// The fix must *merge* — local wins only for a question this session's own
+// local map actually has an entry for; a question only the *other* session
+// answered must survive untouched.
+it('finishing from a stale local snapshot merges in answers only a different session ever synced, instead of erasing them', async () => {
+  const uid = 'stale-session-merge-owner';
+  await seedActiveCandidate(uid, { attemptCreditsRemaining: 1 });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const started = await startOrResumeAttempt({ user: { uid }, db, trackId: TRACK_ID });
+  const snapshot = snapshotOf(uid, started.attemptId, started.data);
+  const [qA, qB] = snapshot.data.questions;
+
+  // Another session (a second tab, or the same tab reopened) already synced
+  // an answer for qB that this stale local snapshot never saw.
+  await saveAnswer(db, started.attemptId, qB.questionId, [qB.options[0].optionId]);
+
+  // This session only ever touched qA locally, and finishes from that
+  // stale view (baseAnswers still {} — it never observed qB's save above).
+  snapshot.data.answers = { [qA.questionId]: [qA.options[1].optionId] };
+  snapshot.dirty = true; snapshot.pending = true;
+
+  const first = await commitAttemptSnapshot({ user: { uid }, db, snapshot });
+  assert.equal(first.status, 'in_progress');
+  assert.deepEqual(first.answers, { [qA.questionId]: [qA.options[1].optionId], [qB.questionId]: [qB.options[0].optionId] },
+    'qB\'s remotely-synced answer must survive the merge even though this session never saw it');
+
+  snapshot.baseAnswers = first.answers;
+  const second = await commitAttemptSnapshot({ user: { uid }, db, snapshot });
+  assert.equal(second.status, 'completed');
+  assert.deepEqual(second.answers, first.answers, 'the completed attempt must be scored against both questions, not just the ones this stale session touched');
+});
+it('a rejected legacy answer save can retry latest values before a later submit', async () => {
+  const uid = 'offline-retry-save-owner';
+  await seedActiveCandidate(uid, { attemptCreditsRemaining: 1 });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const started = await startOrResumeAttempt({ user: { uid }, db, trackId: TRACK_ID });
+  const ref = adminDb.collection('attempts').doc(started.attemptId);
+  const saved = (await ref.get()).data();
+  const q = saved.questions[0];
+  await ref.delete(); // Local emulator only: induce a failed SDK write.
+  await assert.rejects(() => queueSaveAnswer(db, started.attemptId, q.questionId, [q.options[0].optionId]));
+  await ref.set(saved);
+  await submitAttempt({ user: { uid }, db, attemptId: started.attemptId });
+  const completed = (await ref.get()).data();
+  assert.equal(completed.status, 'completed');
+  assert.deepEqual(completed.answers[q.questionId], [q.options[0].optionId]);
+});
+}
 const { scoreQuestion, scoreAttempt, describeQuestionState, formatPoints } = await import(
   '../candidate-app/public/exam-score.js'
 );
@@ -137,6 +257,146 @@ before(async () => {
 after(async () => {
   await testEnv.cleanup();
   await deleteAdminApp(adminApp);
+});
+registerOfflineIntegrationTests();
+
+it('paid proportional policy preserves credits, resumes snapshots and covers the bank over two completed attempts', async () => {
+  const trackId='clerk-policy-paid', uid='clerk-policy-owner';
+  const fixture=JSON.parse(readFileSync(new URL('../scratchpad/katib-live-check-20260917.json',import.meta.url),'utf8'));
+  const trackRef=adminDb.doc(`tracks/${trackId}`), activation=adminDb.doc(`candidates/${uid}/activations/${trackId}`);
+  const bank=fixture.questions.filter(q=>q.status==='approved');
+  const batch=adminDb.batch();
+  batch.set(trackRef,{...fixture.track,weightDrawPolicy:{mode:'invalid'}});
+  batch.set(adminDb.doc(`candidates/${uid}`),{phone:'22241111111'});
+  batch.set(activation,{trackId,status:'active',attemptCreditsRemaining:2,inProgressAttemptId:null});
+  for(const q of bank)batch.set(adminDb.doc(`questions/policy-${q.id}`),{...q,trackId});
+  await batch.commit();
+  const db=testEnv.authenticatedContext(uid).firestore();
+  await assert.rejects(startOrResumeAttempt({user:{uid},db,trackId}),{code:'invalid-draw-policy'});
+  assert.equal((await activation.get()).get('attemptCreditsRemaining'),2);
+  assert.equal((await activation.get()).get('inProgressAttemptId'),null);
+  await trackRef.update({weightDrawPolicy:{mode:'bank-proportional'}});
+  const first=await startOrResumeAttempt({user:{uid},db,trackId});
+  assert.equal(first.data.questions.length,60);
+  assert.ok([44,45].includes(first.data.questions.filter(q=>q.weight===1.2).length));
+  await trackRef.update({weightDrawPolicy:{mode:'invalid'}});
+  const resumed=await startOrResumeAttempt({user:{uid},db,trackId});
+  assert.equal(resumed.attemptId,first.attemptId);
+  assert.deepEqual(resumed.data.questions,first.data.questions);
+  assert.equal((await activation.get()).get('attemptCreditsRemaining'),1);
+  await submitAttempt({user:{uid},db,attemptId:first.attemptId});
+  await trackRef.update({weightDrawPolicy:{mode:'bank-proportional'}});
+  const second=await startOrResumeAttempt({user:{uid},db,trackId});
+  assert.notEqual(second.attemptId,first.attemptId);
+  await submitAttempt({user:{uid},db,attemptId:second.attemptId});
+  const stored=await Promise.all([first,second].map(attempt=>adminDb.doc(`attempts/${attempt.attemptId}`).get()));
+  const seen=new Set();
+  for(const snapshot of stored){
+    const data=snapshot.data();
+    assert.equal(data.status,'completed');
+    assert.equal(data.questions.length,60);
+    assert.ok([44,45].includes(data.questions.filter(q=>q.weight===1.2).length));
+    for(const [category,quota]of Object.entries(fixture.track.categoryQuotas))
+      assert.equal(data.questions.filter(q=>q.category===category).length,quota);
+    for(const q of data.questions){
+      assert.equal(seen.has(q.questionId),false,'Second paid draw must use the remaining unseen questions');
+      seen.add(q.questionId);
+    }
+  }
+  assert.equal(seen.size,120);
+  assert.equal((await activation.get()).get('attemptCreditsRemaining'),0);
+  assert.equal((await activation.get()).get('inProgressAttemptId'),null);
+});
+
+it('private owner can start, resume, submit and reuse unlimited activation; another activated candidate consumes nothing', async () => {
+  const uid = 'private-exam-owner', other = 'private-exam-other', trackId = 'private-exam-track';
+  await adminDb.doc(`tracks/${trackId}`).set({ questionBankType: 'private', ownerUid: uid,
+    published: false, trialEnabled: false, categoryQuotas: { a: 1 }, timeLimitMinutes: 120 });
+  for (const candidate of [uid, other]) await adminDb.doc(`candidates/${candidate}/activations/${trackId}`).set({
+    trackId, status: 'active', ...(candidate === other ? { attemptCreditsRemaining: 2 } : {}),
+  });
+  await adminDb.doc(`privateQuestionBanks/${trackId}/questions/private-q`).set({
+    trackId, category: 'a', status: 'approved', weight: 1.8,
+    options: ['a', 'b', 'c', 'd', 'e'].map(optionId => ({ optionId, text: { ar: optionId } })), correctAnswers: ['b', 'd'],
+  });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const started = await startOrResumeAttempt({ user: { uid }, db, trackId });
+  assert.equal(started.data.questions[0].questionId, 'private-q');
+  assert.equal(started.data.timeLimitMinutes, 120);
+  const resumed = await startOrResumeAttempt({ user: { uid }, db, trackId });
+  assert.equal(resumed.attemptId, started.attemptId);
+  await saveAnswer(db, started.attemptId, 'private-q', ['b', 'd']);
+  assert.equal((await submitAttempt({ user: { uid }, db, attemptId: started.attemptId })).score.scaledOutOf20, 20);
+  assert.notEqual((await startOrResumeAttempt({ user: { uid }, db, trackId })).attemptId, started.attemptId);
+  assert.equal('attemptCreditsRemaining' in (await adminDb.doc(`candidates/${uid}/activations/${trackId}`).get()).data(), false);
+  await assert.rejects(startOrResumeAttempt({ user: { uid: other }, db: testEnv.authenticatedContext(other).firestore(), trackId }));
+  const otherActivation = (await adminDb.doc(`candidates/${other}/activations/${trackId}`).get()).data();
+  assert.equal(otherActivation.attemptCreditsRemaining, 2);
+  assert.equal(otherActivation.inProgressAttemptId, undefined);
+});
+
+it('coverage reads legacy completions and draws unseen IDs before consuming the next credit', async () => {
+  const uid = 'coverage-owner', trackId = 'coverage-track';
+  await seedActiveCandidate(uid);
+  await adminDb.doc(`candidates/${uid}/activations/${trackId}`).set({ status: 'active', attemptCreditsRemaining: 2, inProgressAttemptId: null });
+  await adminDb.doc(`tracks/${trackId}`).set({ categoryQuotas: { a: 1 }, timeLimitMinutes: 30 });
+  const questions = [0, 1].map(i => ({ questionId: `coverage-${i}`, trackId, category: 'a', status: 'approved', weight: 1, options: [{ optionId: 'a' }, { optionId: 'b' }], correctAnswers: ['a'] }));
+  for (const q of questions) await adminDb.doc(`questions/${q.questionId}`).set(q);
+  // No submittedAt: ordered Firestore queries would silently omit this document.
+  await adminDb.doc('attempts/coverage-legacy').set({ candidateUid: uid, trackId, status: 'completed', startedAt: Timestamp.now(), questions: [questions[0]], answers: {} });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const result = await startOrResumeAttempt({ user: { uid }, db, trackId });
+  assert.equal(result.data.questions[0].questionId, 'coverage-1');
+  const resumed = await startOrResumeAttempt({ user: { uid }, db, trackId });
+  assert.deepEqual(resumed.data.questions, result.data.questions);
+  assert.equal((await adminDb.doc(`candidates/${uid}/activations/${trackId}`).get()).data().attemptCreditsRemaining, 1);
+});
+
+it('a failed history read never creates an attempt or consumes credits', async () => {
+  const uid = 'coverage-read-failure';
+  // A separate rules environment keeps this fault injection out of the main project.
+  const isolated = await initializeTestEnvironment({ projectId: 'demo-coverage-failure', firestore: { rules: `rules_version = '2'; service cloud.firestore { match /databases/{database}/documents { match /candidates/{uid}/activations/{track} { allow read: if true; } match /tracks/{id} { allow read: if true; } match /questions/{id} { allow read: if true; } } }` } });
+  try {
+    await isolated.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'candidates', uid, 'activations', TRACK_ID), { status: 'active', attemptCreditsRemaining: 2, inProgressAttemptId: null });
+      await setDoc(doc(db, 'tracks', TRACK_ID), { categoryQuotas: { a: 1 } });
+    });
+    const blockedDb = isolated.authenticatedContext(uid).firestore();
+    await assert.rejects(startOrResumeAttempt({ user: { uid }, db: blockedDb, trackId: TRACK_ID }), error => error.code === 'history-load-failed');
+    assert.equal((await getDoc(doc(blockedDb, 'candidates', uid, 'activations', TRACK_ID))).data().attemptCreditsRemaining, 2);
+    assert.equal((await getDoc(doc(blockedDb, 'candidates', uid, 'activations', TRACK_ID))).data().inProgressAttemptId, null);
+    await isolated.withSecurityRulesDisabled(async context => {
+      assert.equal((await getDocs(collection(context.firestore(), 'attempts'))).size, 0);
+    });
+  } finally { await isolated.cleanup(); }
+});
+
+it('intervening cross-tab completion invalidates stale history and redraws on transaction retry', async () => {
+  const uid = 'coverage-race-owner', trackId = 'coverage-race-track';
+  await seedActiveCandidate(uid);
+  const activationPath = `candidates/${uid}/activations/${trackId}`;
+  await adminDb.doc(activationPath).set({ status: 'active', attemptCreditsRemaining: 3, inProgressAttemptId: null });
+  await adminDb.doc(`tracks/${trackId}`).set({ categoryQuotas: { a: 1 }, timeLimitMinutes: 30 });
+  for (let i = 0; i < 2; i++) await adminDb.doc(`questions/race-${i}`).set({ trackId, category: 'a', status: 'approved', weight: 1, options: [{ optionId: 'a' }, { optionId: 'b' }], correctAnswers: ['a'] });
+  const db = testEnv.authenticatedContext(uid).firestore();
+  let calls = 0, completed;
+  const first = await startOrResumeAttempt({ user: { uid }, db, trackId,
+    loadHistory: async (...args) => {
+      const history = await loadCompletedAttempts(...args);
+      if (++calls === 1) {
+        // The first caller already read a null lock and this empty history.
+        // A second caller completes before the first attempts its commit.
+        completed = await startOrResumeAttempt({ user: { uid }, db, trackId });
+        await submitAttempt({ user: { uid }, db, attemptId: completed.attemptId });
+        assert.equal((await adminDb.doc(activationPath).get()).data().inProgressAttemptId, null);
+      }
+      return history;
+    },
+  });
+  assert.ok(calls >= 2, 'transaction retry must reload completed history');
+  assert.notEqual(first.data.questions[0].questionId, completed.data.questions[0].questionId);
+  assert.equal((await adminDb.doc(activationPath).get()).data().attemptCreditsRemaining, 1);
 });
 
 /** Seeds an already-Active candidates/{uid} + activations/{TRACK_ID} pair
@@ -308,6 +568,163 @@ describe('exam-draw.js (pure, no emulator)', () => {
     for (const q of drawn) byCategory[q.category] += 1;
     assert.equal(byCategory['cat-a'], 0, 'a negative quota must clamp to 0, not draw via a negative slice');
     assert.equal(byCategory['cat-b'], 2, 'a fractional quota must floor to an integer (2.9 -> 2)');
+  });
+
+  it('spreads a Category quota round-robin across its `topic` values instead of a flat random slice', () => {
+    // 3 topics x 5 questions each inside one Category, quota 6 (2 full
+    // round-robin passes) -> every topic must appear exactly twice, never
+    // 6-0-0 or similarly skewed, however the shuffle falls.
+    const questions = [];
+    for (const topic of ['t1', 't2', 't3']) {
+      for (let i = 0; i < 5; i += 1) {
+        questions.push({ questionId: `${topic}-${i}`, category: 'chapter', topic, options: [] });
+      }
+    }
+    for (let trial = 0; trial < 20; trial += 1) {
+      const drawn = drawQuestions(questions, { chapter: 6 });
+      const byTopic = { t1: 0, t2: 0, t3: 0 };
+      for (const q of drawn) byTopic[q.topic] += 1;
+      assert.deepEqual(byTopic, { t1: 2, t2: 2, t3: 2 }, 'each topic must get exactly 2 of the 6 slots every draw');
+    }
+  });
+
+  it('topic round-robin: when a Category has more topics than quota, still draws exactly the quota and always distinct topics (never crashes, never duplicates a topic within one draw)', () => {
+    const questions = [];
+    for (let t = 0; t < 15; t += 1) {
+      for (let i = 0; i < 10; i += 1) {
+        questions.push({ questionId: `u${t}-${i}`, category: 'chapter', topic: `u${t}`, options: [] });
+      }
+    }
+    for (let trial = 0; trial < 20; trial += 1) {
+      const drawn = drawQuestions(questions, { chapter: 4 });
+      assert.equal(drawn.length, 4);
+      assert.equal(new Set(drawn.map((q) => q.topic)).size, 4, 'quota below topic count must still pick 4 distinct topics');
+    }
+  });
+
+  it('a question with no `topic` field falls back to its own `category` as topic, reducing to the old flat-slice behavior', () => {
+    const questions = [
+      { questionId: 'q1', category: 'cat-a', options: [] },
+      { questionId: 'q2', category: 'cat-a', options: [] },
+      { questionId: 'q3', category: 'cat-a', options: [] },
+    ];
+    const drawn = drawQuestions(questions, { 'cat-a': 2 });
+    assert.equal(drawn.length, 2);
+  });
+
+  // 2026-09-15 (operator spec, after reverse-engineering three independent
+  // real ministry exams that all showed the identical 20/20/20-at-1.2/1.8/3
+  // shape): once questions carry a `weight` field, drawQuestions must hit
+  // both the Category quotas AND an even split of the total across every
+  // distinct weight tier — simultaneously, exactly, with no cross-Category
+  // shortfall-fill papering over a shortfall in one specific cell.
+  describe('weight-tier-balanced draw (once questions carry a `weight` field)', () => {
+    it('seeded weighted allocation varies cells, preserves identities and inputs, and reproduces full order', () => {
+      const bank = ['a','b'].flatMap(category => [1.2,1.8].flatMap(weight => [0,1,2].map(i => ({
+        questionId: `${category}-${weight}-${i}`, category, weight,
+        options: ['a','b','c','d','e'].map(optionId => ({optionId, text: optionId})), correctAnswers:['b','d'],
+      }))));
+      const quotas = {a:2,b:2};
+      const priority = new Map(bank.map(q=>[q.questionId,2]));
+      const before = structuredClone({bank,quotas,priority});
+      const seeded = (seed) => () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32);
+      const allocations = new Set();
+      const random = seeded(1731);
+      for (let run=0;run<100;run++) {
+        const draw = drawQuestions(bank,quotas,random);
+        assert.equal(new Set(draw.map(q=>q.questionId)).size,4);
+        for (const category of ['a','b']) assert.equal(draw.filter(q=>q.category===category).length,2);
+        for (const weight of [1.2,1.8]) assert.equal(draw.filter(q=>q.weight===weight).length,2);
+        allocations.add(draw.filter(q=>q.category==='a'&&q.weight===1.2).length);
+        for (const q of draw) {
+          const original = bank.find(o=>o.questionId===q.questionId);
+          assert.deepEqual([...q.options].sort((a,b)=>a.optionId.localeCompare(b.optionId)),original.options);
+          assert.deepEqual(q.correctAnswers,original.correctAnswers);
+          assert.equal(q.weight,original.weight);
+        }
+        assert.equal(scoreAttempt(draw,Object.fromEntries(draw.map(q=>[q.questionId,q.correctAnswers]))).scaledOutOf20,20);
+        assert.equal(scoreAttempt(draw,{}).scaledOutOf20,0);
+        assert.equal(scoreAttempt(draw,Object.fromEntries(draw.map(q=>[q.questionId,q.options.map(o=>o.optionId)]))).scaledOutOf20,0);
+      }
+      assert.ok(allocations.size>1,'equal-priority cell allocations must vary');
+      assert.deepEqual(drawQuestions(bank,quotas,seeded(42),priority),drawQuestions(bank,quotas,seeded(42),priority));
+      assert.deepEqual(drawQuestions(bank,quotas,seeded(42)),drawQuestions(bank,quotas,seeded(42),new Map()));
+      assert.deepEqual({bank,quotas,priority},before);
+    });
+
+    function weightedBank(categories, weights, perCell) {
+      const questions = [];
+      for (const category of categories) {
+        for (const weight of weights) {
+          for (let i = 0; i < perCell; i += 1) {
+            questions.push({ questionId: `${category}-${weight}-${i}`, category, weight, options: [] });
+          }
+        }
+      }
+      return questions;
+    }
+
+    it('hits both the Category quotas and an even split across weight tiers exactly, every trial', () => {
+      // 2 Categories (quotas 4/2, total 6) x 3 weight tiers, plenty of
+      // supply in every cell — the ideal case every real bank is actually
+      // in (per the live weight-tally check run this session).
+      const questions = weightedBank(['a', 'b'], [1.2, 1.8, 3], 5);
+      const quotas = { a: 4, b: 2 };
+      for (let trial = 0; trial < 20; trial += 1) {
+        const drawn = drawQuestions(questions, quotas);
+        assert.equal(drawn.length, 6);
+        const byCategory = { a: 0, b: 0 };
+        const byWeight = { 1.2: 0, 1.8: 0, 3: 0 };
+        for (const q of drawn) { byCategory[q.category] += 1; byWeight[q.weight] += 1; }
+        assert.deepEqual(byCategory, { a: 4, b: 2 }, 'Category quotas must land exactly');
+        assert.deepEqual(byWeight, { 1.2: 2, 1.8: 2, 3: 2 }, 'a 6-question total across 3 tiers must split 2/2/2 exactly');
+      }
+    });
+
+    it('throws insufficient-question-bank when a Category is walled off into a weight tier the overall split can\'t absorb, even though the bank has plenty of questions overall', () => {
+      // cat-a (quota 3) has ONLY weight-1.2 questions — its single route to
+      // any sink. The overall split caps weight-1.2 at 2 across *both*
+      // Categories combined, so cat-a alone already exceeds what that tier
+      // can absorb, and cat-a has no other weight to fall back to. Plenty
+      // of raw supply exists everywhere (10 questions per cell); the
+      // shortage is structural (which cells the quotas force through), not
+      // a raw-count shortage — exactly the case a naive "enough questions
+      // exist somewhere" check would miss.
+      const questions = [
+        ...weightedBank(['a'], [1.2], 10), // cat-a: weight-1.2 only, no 1.8 at all
+        ...weightedBank(['b'], [1.8], 10), // cat-b: weight-1.8 only, no 1.2 at all
+      ];
+      const quotas = { a: 3, b: 1 }; // total 4 -> needs 2 at each of 1.2/1.8; cat-a alone needs 3 of the 2 slots weight-1.2 has
+      assert.throws(() => drawQuestions(questions, quotas), (error) => {
+        assert.ok(error instanceof DrawError);
+        assert.equal(error.code, 'insufficient-question-bank');
+        return true;
+      });
+    });
+
+    it('coverage-first selection (unseen before previously-seen) still applies within each (Category, weight) cell', () => {
+      const questions = [];
+      // cat-a, weight 1.2: 1 unseen + 1 already-correct; quota 1 must always
+      // pick the unseen one.
+      questions.push({ questionId: 'seen', category: 'a', weight: 1.2, options: [] });
+      questions.push({ questionId: 'unseen', category: 'a', weight: 1.2, options: [] });
+      const priority = new Map([['seen', 3]]); // tier 3 = already answered correctly
+      for (let trial = 0; trial < 20; trial += 1) {
+        const drawn = drawQuestions(questions, { a: 1 }, Math.random, priority);
+        assert.equal(drawn.length, 1);
+        assert.equal(drawn[0].questionId, 'unseen', 'the unseen question must be preferred over the already-correct one');
+      }
+    });
+
+    it('a question with a missing/non-numeric weight is excluded from every cell rather than crashing the draw', () => {
+      const questions = [
+        ...weightedBank(['a'], [1.2, 1.8, 3], 3),
+        { questionId: 'malformed', category: 'a', weight: 'not-a-number', options: [] },
+      ];
+      const drawn = drawQuestions(questions, { a: 3 });
+      assert.equal(drawn.length, 3);
+      assert.ok(!drawn.some((q) => q.questionId === 'malformed'), 'the malformed-weight question must never be drawable');
+    });
   });
 });
 

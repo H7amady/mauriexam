@@ -17,18 +17,40 @@
 import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   collection,
+  collectionGroup,
   query,
   where,
+  orderBy,
   getDocs,
   doc,
+  getDoc,
+  setDoc,
   writeBatch,
   updateDoc,
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
 import { buildAliasEmail } from './alias.js';
+import { httpsCallable } from 'firebase/functions';
 
 const GENERATED_PASSWORD_DIGITS = 8;
+
+/** Uses the idempotent server provisioner so an interrupted request is safe to retry. */
+export async function createCandidateAccountSafely({
+  functions,
+  phone,
+  trackId,
+  accessWindowEnd,
+  attemptCreditsRemaining,
+}) {
+  const response = await httpsCallable(functions, 'createCandidate')({
+    phone,
+    trackId,
+    accessWindowEndMillis: accessWindowEnd instanceof Date ? accessWindowEnd.getTime() : null,
+    attemptCreditsRemaining: attemptCreditsRemaining ?? null,
+  });
+  return response.data;
+}
 
 /**
  * Generates a system password for a newly-created Candidate account. This is
@@ -67,6 +89,14 @@ function generatePassword() {
 export async function loadTracks(db) {
   const snapshot = await getDocs(collection(db, 'tracks'));
   return snapshot.docs.map((trackDoc) => ({ id: trackDoc.id, ...trackDoc.data() }));
+}
+
+export function buildCandidateTrackRows(tracks, activationsByTrack) {
+  return tracks.map((track) => ({
+    trackId: track.id,
+    track,
+    activation: activationsByTrack?.get(track.id) || null,
+  }));
 }
 
 /**
@@ -125,21 +155,13 @@ export async function createCandidateAccount({
   accessWindowEnd,
   attemptCreditsRemaining,
 }) {
-  // Validated before any Auth/Firestore call at all (I/O matrix: "Neither
-  // limit supplied ... rejected client-side before any write"), matching
-  // activateCandidate's own guard's business rule below — duplicated rather
-  // than shared because activateCandidate is kept as-is (Story 1.3,
-  // unmodified) and this check must run *before* the Auth account is ever
-  // created, not after.
-  if (
-    (accessWindowEnd === undefined || accessWindowEnd === null) &&
-    (attemptCreditsRemaining === undefined || attemptCreditsRemaining === null)
-  ) {
-    throw new Error(
-      'يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل.'
-    );
-  }
-
+  // 2026-09-14 (operator request): access is no longer required to be
+  // gated by a limit at creation time — an activation with neither
+  // accessWindowEnd nor attemptCreditsRemaining is now a fully valid,
+  // deliberate choice ("active, unlimited, until turned off"), gated purely
+  // by `status` via setActivationStatus below instead of a countdown. Both
+  // fields stay available for whoever still wants a window and/or a credit
+  // count; neither is required any more.
   const aliasEmail = buildAliasEmail(phone);
   const password = generatePassword();
 
@@ -207,26 +229,152 @@ export async function findCandidateByPhone(db, phone) {
 }
 
 /**
+ * Loads every activation document (one per Track) for one specific
+ * Candidate — the admin top-up flow's "show the current balance before
+ * incrementing it" step (see `computeIncrementedCredits` below). Same query
+ * shape as candidate-app/public/status-core.js's own
+ * `loadCandidateActivations`; kept as a small intentional duplicate rather
+ * than a cross-app import, matching alias.js's own two-copies rationale
+ * (AD-7: candidate-app and admin-app are separate deployable units).
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @param {string} uid
+ * @returns {Promise<Array<{trackId: string, [key: string]: unknown}>>}
+ */
+export async function loadCandidateActivations(db, uid) {
+  const snapshot = await getDocs(collection(db, 'candidates', uid, 'activations'));
+  return snapshot.docs.map((activationDoc) => ({ trackId: activationDoc.id, ...activationDoc.data() }));
+}
+
+/**
+ * Loads one Candidate's completed-Attempt history across *every* Track,
+ * newest first — the admin-side counterpart to candidate-app/public/
+ * status-core.js's own `loadCompletedAttempts`, which is scoped to a
+ * single Track because a candidate is always looking at one Track's own
+ * status card. An admin looking up a candidate by phone has no such
+ * per-Track framing yet, so this intentionally has no `trackId` filter —
+ * the caller pairs each result's `trackId` with a track-name lookup
+ * (`loadTracks`) to display it. Authorized by firestore.rules' `attempts`
+ * read rule via its `isAdmin()` branch, same rule candidate-app's
+ * `resource.data.candidateUid == request.auth.uid` branch uses for a
+ * candidate's own query — Firestore validates a list query's legality
+ * against the rule's *query shape*, and `isAdmin()` doesn't depend on which
+ * candidateUid is being filtered on, so this is legal for any uid once the
+ * signed-in admin custom claim is set (see firestore.rules).
+ * `status == 'completed'` only, matching the candidate-facing history: an
+ * in-progress Attempt isn't a "previous try" yet, and the topup flow's own
+ * `inProgressAttemptId` per-Track hint already covers that state.
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @param {string} uid
+ * @returns {Promise<Array<{attemptId: string, trackId: string, [key: string]: unknown}>>}
+ */
+export async function loadCandidateAttemptHistory(db, uid) {
+  const attemptsQuery = query(
+    collection(db, 'attempts'),
+    where('candidateUid', '==', uid),
+    where('status', '==', 'completed'),
+    orderBy('submittedAt', 'desc')
+  );
+  const snapshot = await getDocs(attemptsQuery);
+  return snapshot.docs.map((attemptDoc) => ({ attemptId: attemptDoc.id, ...attemptDoc.data() }));
+}
+
+/**
+ * Computes the new absolute `attemptCreditsRemaining` value for a top-up
+ * "add N more attempts" action. Pure arithmetic, no Firestore.
+ *
+ * This exists because the top-up form's credits field is additive ("give
+ * this candidate N *more* attempts"), not "set the new total" — the
+ * original design took a bare new total directly, which was a real footgun:
+ * an admin who didn't already know (or double-check) a candidate's current
+ * balance could silently reset it *lower* than intended (e.g. meaning to
+ * add 3 attempts to an existing 2, but instead typing "3" and wiping out
+ * the 2 the candidate already had left). `activateCandidate` below is
+ * unchanged and still just sets whatever absolute number it's given — this
+ * function is what the UI calls first to turn "current + N" into that
+ * absolute number, after showing the admin the current value so they're
+ * never guessing at it.
+ *
+ * @param {number|null|undefined} currentValue absent/null/undefined (no credits tracked yet) is treated as 0
+ * @param {number} delta the number of additional attempts to grant — must already be validated as a non-negative integer by the caller
+ * @returns {number}
+ */
+export function computeIncrementedCredits(currentValue, delta) {
+  const base = Number.isInteger(currentValue) ? currentValue : 0;
+  return base + delta;
+}
+
+/**
+ * Loads every Candidate's activation document for one specific Track (the
+ * admin-facing "who still has attempts left on this Track" list), via the
+ * `collectionGroup(db, 'activations')` query firestore.rules already
+ * authorizes for the admin — that rule's own comment notes it was added
+ * ahead of time for exactly this "future cross-candidate admin view", which
+ * this function is. Each activation is annotated with its owning
+ * candidate's uid, derived from the document's own parent path
+ * (`candidates/{uid}/activations/{trackId}`), since the uid is not stored
+ * as a field on the activation document itself.
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @param {string} trackId
+ * @returns {Promise<Array<{uid: string, trackId: string, [key: string]: unknown}>>}
+ */
+export async function loadActivationsForTrack(db, trackId) {
+  const activationsQuery = query(collectionGroup(db, 'activations'), where('trackId', '==', trackId));
+  const snapshot = await getDocs(activationsQuery);
+  return snapshot.docs.map((activationDoc) => ({
+    uid: activationDoc.ref.parent.parent.id,
+    ...activationDoc.data(),
+  }));
+}
+
+/**
+ * Batch-attaches each candidate's `phone` field (candidates/{uid}) onto
+ * their own activation record(s) from `loadActivationsForTrack`, so the
+ * admin's candidate list can display a phone number instead of a bare uid.
+ * One `getDoc` per distinct uid (deduplicated), fetched in parallel — fine
+ * at this product's scale (an admin console for a paid exam-prep product,
+ * not a mass-user consumer app); revisit with a denormalized `phone` field
+ * on the activation document itself if the candidate count ever grows large
+ * enough for this to matter.
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @param {Array<{uid: string, [key: string]: unknown}>} activations
+ * @returns {Promise<Array<{uid: string, phone: string|null, [key: string]: unknown}>>}
+ */
+export async function attachCandidatePhones(db, activations) {
+  const uniqueUids = [...new Set(activations.map((activation) => activation.uid))];
+  const phoneByUid = new Map();
+  await Promise.all(
+    uniqueUids.map(async (uid) => {
+      const candidateSnap = await getDoc(doc(db, 'candidates', uid));
+      phoneByUid.set(uid, candidateSnap.exists() ? candidateSnap.data()?.phone ?? null : null);
+    })
+  );
+  return activations.map((activation) => ({ ...activation, phone: phoneByUid.get(activation.uid) ?? null }));
+}
+
+/**
  * Activates/tops-up a Candidate-Track pair (FR-3): sets whichever of
  * `accessWindowEnd` / `attemptCreditsRemaining` the admin supplied —
  * independently, matching epics.md's "Access Window only, Attempt Credits
- * only, or both". The write itself is gated server-side by the admin-only
- * Security Rule (AD-13); this function does not attempt its own
- * authorization check, and a non-admin caller's write is rejected by
- * Firestore regardless of what this function sends.
+ * only, both, or neither" (2026-09-14: neither is now a valid, deliberate
+ * choice too — see setActivationStatus below for the actual on/off switch).
+ * The write itself is gated server-side by the admin-only Security Rule
+ * (AD-13); this function does not attempt its own authorization check, and
+ * a non-admin caller's write is rejected by Firestore regardless of what
+ * this function sends.
  *
  * Kept unchanged from Story 1.3 (spec-1-1-1-3's Boundaries): this works
  * identically whether `uid`/`trackId` point at a document
  * createCandidateAccount just created (status already 'active') or at an
  * existing Active Candidate being topped up later — the update rule and
  * this function were never actually about a 'pending' status at all, only
- * about which fields may change.
- *
- * Throws (before any Firestore call) if neither `accessWindowEnd` nor
- * `attemptCreditsRemaining` is supplied — an activation that sets nothing
- * is never a meaningful admin action, and this check must live here rather
- * than only in the DOM handler so any caller (UI, script, test) gets it for
- * free.
+ * about which fields may change. Always sets `status: 'active'` as a side
+ * effect, so calling this with neither field set (e.g. from the top-up form
+ * with both inputs left blank) is a plain, valid "reactivate" — the same
+ * transition setActivationStatus makes explicit.
  *
  * @param {object} params
  * @param {import('firebase/firestore').Firestore} params.db
@@ -242,15 +390,6 @@ export async function activateCandidate({
   accessWindowEnd,
   attemptCreditsRemaining,
 }) {
-  if (
-    (accessWindowEnd === undefined || accessWindowEnd === null) &&
-    (attemptCreditsRemaining === undefined || attemptCreditsRemaining === null)
-  ) {
-    throw new Error(
-      'يجب تحديد نافذة الوصول أو عدد المحاولات المتاحة على الأقل.'
-    );
-  }
-
   const update = { status: 'active' };
 
   if (accessWindowEnd instanceof Date) {
@@ -261,4 +400,162 @@ export async function activateCandidate({
   }
 
   await updateDoc(doc(db, 'candidates', uid, 'activations', trackId), update);
+}
+
+/**
+ * The admin's manual on/off switch for an already-existing activation
+ * (2026-09-14, replacing "let attemptCreditsRemaining reach zero" as the
+ * only way to cut a Candidate off): flips `status` between 'active' and
+ * 'inactive' and nothing else — accessWindowEnd/attemptCreditsRemaining are
+ * left completely untouched either way, so deactivating then reactivating
+ * later restores exactly the same window/credit state the Candidate had
+ * before, rather than clearing it. Gated server-side by the same admin-only
+ * Security Rule as `activateCandidate` (firestore.rules now allow-lists the
+ * active<->inactive transition alongside the original pending->active one).
+ *
+ * Throws if the activation document doesn't exist yet (`updateDoc`'s
+ * 'not-found') — there is nothing to turn off/on for a Track the Candidate
+ * was never granted in the first place; the caller should offer
+ * `createActivationForCandidate` instead in that case, exactly like
+ * `activateCandidate`'s own not-found fallback.
+ *
+ * @param {object} params
+ * @param {import('firebase/firestore').Firestore} params.db
+ * @param {string} params.uid
+ * @param {string} params.trackId
+ * @param {boolean} params.active — true to (re)activate, false to deactivate.
+ */
+export async function setActivationStatus({ db, uid, trackId, active }) {
+  await updateDoc(doc(db, 'candidates', uid, 'activations', trackId), {
+    status: active ? 'active' : 'inactive',
+  });
+}
+
+/**
+ * Grants an existing Candidate access to a Track they have no activation
+ * document for yet (e.g. selling them a second competition later) — the gap
+ * `activateCandidate` above deliberately doesn't cover, since its `updateDoc`
+ * throws 'not-found' when there's nothing to update. This is a plain `setDoc`
+ * of a fresh 'active' activation document, matching the exact same shape
+ * `createCandidateAccount`'s batch write already produces for a brand-new
+ * candidate's first Track — same firestore.rules `create` rule authorizes
+ * it, since that rule was never scoped to "only inside this one batch flow".
+ *
+ * Neither `accessWindowEnd` nor `attemptCreditsRemaining` is required
+ * (2026-09-14) — an activation with neither is a valid "active, unlimited,
+ * until turned off via setActivationStatus" grant, same as
+ * `createCandidateAccount`.
+ *
+ * @param {object} params
+ * @param {import('firebase/firestore').Firestore} params.db
+ * @param {string} params.uid
+ * @param {string} params.trackId
+ * @param {Date} [params.accessWindowEnd]
+ * @param {number} [params.attemptCreditsRemaining]
+ */
+export async function createActivationForCandidate({
+  db,
+  uid,
+  trackId,
+  accessWindowEnd,
+  attemptCreditsRemaining,
+}) {
+  const activationData = { trackId, status: 'active', createdAt: serverTimestamp() };
+  if (accessWindowEnd instanceof Date) {
+    activationData.accessWindowEnd = Timestamp.fromDate(accessWindowEnd);
+  }
+  if (attemptCreditsRemaining !== undefined && attemptCreditsRemaining !== null) {
+    activationData.attemptCreditsRemaining = attemptCreditsRemaining;
+  }
+
+  await setDoc(doc(db, 'candidates', uid, 'activations', trackId), activationData);
+}
+
+/**
+ * Flips a Track's own `published` field — the admin console's "activate/
+ * deactivate a track" control (operator request, 2026-09-21). This is
+ * distinct from `setActivationStatus` above: that one is per-candidate,
+ * per-track ("can *this* candidate use *this* track"); this one is the
+ * Track's own public-discoverability switch — whether it shows up in
+ * candidate-app's public trial picker / published-track listings at all
+ * (firestore.rules' `allow list` on `tracks/{trackId}` gates exactly on this
+ * field). Unpublishing a track does *not* revoke any candidate's existing
+ * activation on it — an already-activated candidate can still resume/take
+ * an attempt on an unpublished track exactly as before; this only removes it
+ * from public discovery. Gated server-side by firestore.rules' own narrow
+ * `tracks/{trackId}` update rule (admin-only, `published` is the only field
+ * this write may ever touch) — this function sends nothing else.
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @param {string} trackId
+ * @param {boolean} published
+ */
+export async function setTrackPublished(db, trackId, published) {
+  await updateDoc(doc(db, 'tracks', trackId), { published });
+}
+
+/**
+ * Sums every daily counter doc in the `analytics` collection (candidate-app's
+ * index.html writes one per UTC day via `recordVisit`, see status.js) into a
+ * total-visits count, plus today's own count called out separately — the
+ * admin dashboard's "visits" number (operator request, 2026-09-21). Reads
+ * the whole collection rather than a single aggregate doc: at this
+ * product's scale (a handful of docs per year of operation) a full collection
+ * read is cheap, and it avoids a second write path (a running total doc)
+ * that could drift out of sync with the per-day docs if a write ever
+ * partially failed. Returns `{ total: 0, today: 0 }` (never throws) if the
+ * collection is empty or a doc has a malformed `count` — a broken vanity
+ * metric must never block the rest of the admin dashboard from rendering.
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @returns {Promise<{total: number, today: number}>}
+ */
+export async function loadVisitStats(db) {
+  const snapshot = await getDocs(collection(db, 'analytics'));
+  const todayId = new Date().toISOString().slice(0, 10);
+  let total = 0;
+  let today = 0;
+  snapshot.forEach((analyticsDoc) => {
+    const count = analyticsDoc.data()?.count;
+    if (!Number.isFinite(count)) return;
+    total += count;
+    if (analyticsDoc.id === todayId) today = count;
+  });
+  return { total, today };
+}
+
+/**
+ * Counts distinct Candidates who are currently "active" on at least one
+ * Track — the admin dashboard's "active students" number (operator request,
+ * 2026-09-21): status=='active' *and* not past any `accessWindowEnd` it may
+ * have (an activation whose window already lapsed is not usably active,
+ * even though nothing has flipped its `status` field yet — same "active but
+ * expired" distinction candidate-app's own status-core.js `classifyActivation`
+ * makes). One candidate activated on several Tracks counts once, not once
+ * per Track — this answers "how many people can currently use the product",
+ * not "how many activation documents exist".
+ *
+ * Uses the same `collectionGroup(db, 'activations')` read
+ * `loadActivationsForTrack` already relies on (firestore.rules' matching
+ * `allow read: if isAdmin();` rule was added with exactly this kind of
+ * cross-candidate admin view in mind) — filtered to `status == 'active'`
+ * server-side, then the access-window check applied client-side (Firestore
+ * can't combine an equality filter on `status` with a range filter on a
+ * field that may be entirely absent on some documents in the same query).
+ *
+ * @param {import('firebase/firestore').Firestore} db
+ * @returns {Promise<number>}
+ */
+export async function countActiveCandidates(db) {
+  const activeQuery = query(collectionGroup(db, 'activations'), where('status', '==', 'active'));
+  const snapshot = await getDocs(activeQuery);
+  const now = Date.now();
+  const activeUids = new Set();
+  snapshot.forEach((activationDoc) => {
+    const data = activationDoc.data();
+    const windowEnd = typeof data.accessWindowEnd?.toMillis === 'function' ? data.accessWindowEnd.toMillis() : null;
+    if (windowEnd !== null && windowEnd <= now) return;
+    activeUids.add(activationDoc.ref.parent.parent.id);
+  });
+  return activeUids.size;
 }

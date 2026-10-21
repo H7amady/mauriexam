@@ -46,6 +46,8 @@ async function main() {
   let frontLoadedCount = 0; // Check 3: correct answer(s) occupy a literal prefix (0, 0-1, 0-1-2, ...)
   const nCounts = new Map(); // Check 5: distribution of n (correct-answer count)
 
+  const numOptions = questions[0]?.options?.length || 5;
+
   for (const q of questions) {
     const optionIds = q.options.map((o) => o.optionId);
     const correctPositions = q.correctAnswers
@@ -60,11 +62,11 @@ async function main() {
     const n = correctPositions.length;
     nCounts.set(n, (nCounts.get(n) || 0) + 1);
 
+    // A "select all" question (every option correct) has no positional
+    // exploit — see Check 3's comment below for why it's excluded here too.
     const isPrefix = correctPositions.every((pos, i) => pos === i);
-    if (isPrefix) frontLoadedCount += 1;
+    if (isPrefix && n !== numOptions) frontLoadedCount += 1;
   }
-
-  const numOptions = questions[0]?.options?.length || 5;
   console.log(`\nQuestion bank QA — track "${trackId}" (${total} approved questions)\n`);
 
   console.log('Correct-answer position distribution (target: ~%s%% each for %d options):', (100 / numOptions).toFixed(0), numOptions);
@@ -85,10 +87,20 @@ async function main() {
   // probability 1/C(numOptions, n) — e.g. 1/5 for n=1, 1/10 for n=3 out of 5.
   // Flag only when the observed rate clearly exceeds chance, not naive noise
   // on a small bank (a handful of coincidental prefix-matches is expected).
-  const frontLoadedPct = (frontLoadedCount / total) * 100;
+  //
+  // "Select all" questions (n === numOptions, every option correct) are
+  // excluded from both the numerator and denominator here: with nothing to
+  // guess between (every box must be checked), the correct-answer set is
+  // trivially the full prefix regardless of authoring order — counting them
+  // isn't measuring front-loading risk, it's measuring how many "select all"
+  // questions the bank happens to have (found via mufattish-jamarik's real
+  // import, 2026-08-26: 33 multi_select_all questions inflated this check to
+  // a false failure even though none of them carry any positional exploit).
+  const positionalTotal = total - (nCounts.get(numOptions) || 0);
+  const frontLoadedPct = positionalTotal > 0 ? (frontLoadedCount / positionalTotal) * 100 : 0;
   const expectedFrontLoadedPct = (100 / numOptions) * 1.5; // 1.5x margin over pure chance
-  console.log(`\nFront-loaded (prefix-pattern) questions: ${frontLoadedCount}/${total} (${frontLoadedPct.toFixed(1)}%, chance baseline ~${(100 / numOptions).toFixed(0)}%)`);
-  if (frontLoadedPct > expectedFrontLoadedPct) {
+  console.log(`\nFront-loaded (prefix-pattern) questions: ${frontLoadedCount}/${positionalTotal} (${frontLoadedPct.toFixed(1)}%, chance baseline ~${(100 / numOptions).toFixed(0)}%, excluding ${nCounts.get(numOptions) || 0} "select all" questions with no positional exploit)`);
+  if (positionalTotal > 0 && frontLoadedPct > expectedFrontLoadedPct) {
     failures.push(`${frontLoadedPct.toFixed(1)}% of questions have correct answers in a literal prefix pattern (chance baseline ~${(100 / numOptions).toFixed(0)}%, flag threshold ~${expectedFrontLoadedPct.toFixed(0)}%).`);
   }
 

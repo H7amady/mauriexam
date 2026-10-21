@@ -2,9 +2,54 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
+  <script>
+    // Sets <html> lang/dir from the stored language choice before any CSS
+    // or content paints — avoids a flash of the wrong direction. Must be an
+    // inline, non-module, blocking script (i18n.js loads later as a
+    // module); duplicated per page for the same reason.
+    try {
+      if (localStorage.getItem('mauriexam-ui-lang') === 'fr') {
+        document.documentElement.lang = 'fr';
+        document.documentElement.dir = 'ltr';
+      }
+    } catch {}
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <script type="module" src="./offline.js"></script>
   <link rel="icon" type="image/png" href="./favicon-32.png" />
-  <title>حالة التفعيل - Mauriexam</title>
+  <title>MauriExam | محاكاة واختبارات التوظيف في موريتانيا</title>
+  <link rel="canonical" href="https://mauriexam.web.app/" />
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mauriexam.web.app/#organization","name":"MauriExam","url":"https://mauriexam.web.app/","logo":"https://mauriexam.web.app/logo-full.png"},{"@type":"WebSite","@id":"https://mauriexam.web.app/#website","name":"MauriExam","url":"https://mauriexam.web.app/","inLanguage":"ar","publisher":{"@id":"https://mauriexam.web.app/#organization"}}]}
+  </script>
+
+  <!--
+    Search-snippet + link-preview metadata (this page is candidate-app's
+    only page, spec-1-1-1-3 — it's both the sign-in form and the whole
+    product's front door). Previously had no meta description or Open Graph
+    tags at all, so a link shared over WhatsApp (CLAUDE.md: "Delivery via
+    WhatsApp link" is the actual real-world distribution channel for this
+    product) rendered as a bare, title-less URL with no preview image —
+    these tags are what WhatsApp/Telegram/Facebook's link-unfurlers and
+    Google's search snippet actually read. og:image needs an absolute URL
+    (relative paths don't resolve for external crawlers); mauriexam.web.app
+    is this Hosting target's real site ID (.firebaserc's "candidate" ->
+    "mauriexam"). Keep this in sync if the Hosting site ID ever changes.
+  -->
+  <meta name="description" content="MauriExam هي منصة موريتانية للتحضير لاختبارات التوظيف، من خلال محاكاة واقعية، تصحيح فوري، ونتائج مفصلة تساعدك على تقييم مستواك والاستعداد للنجاح." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MauriExam" />
+  <meta property="og:title" content="MauriExam | محاكاة واختبارات التوظيف في موريتانيا" />
+  <meta property="og:description" content="استعد لاختبارات التوظيف في موريتانيا من خلال محاكيات واقعية، تصحيح فوري، وتحليل مفصل لنتائجك." />
+  <meta property="og:image" content="https://mauriexam.web.app/logo-full.png" />
+  <meta property="og:url" content="https://mauriexam.web.app/" />
+  <meta property="og:locale" content="ar_MR" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="MauriExam | محاكاة واختبارات التوظيف في موريتانيا" />
+  <meta name="twitter:description" content="محاكيات واقعية واختبارات للتحضير للتوظيف في موريتانيا، مع تصحيح فوري وتحليل مفصل للنتائج." />
+  <meta name="twitter:image" content="https://mauriexam.web.app/logo-full.png" />
+  <meta name="theme-color" content="#1e5fbf" />
   <style>
     :root {
       color-scheme: light;
@@ -94,19 +139,94 @@
       color: var(--error);
     }
 
+    /* For a visitor with no account yet (accounts are admin-created, no
+       self-registration) — a way forward beyond a sign-in form they can't
+       use. WhatsApp's own brand green, not --accent, so it reads as "this
+       opens WhatsApp" at a glance. */
+    .whatsapp-help {
+      margin-top: 1.5rem;
+      text-align: center;
+    }
+
+    .whatsapp-help-text {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 0.6rem;
+    }
+
+    .whatsapp-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: #25d366;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.05rem;
+      min-height: 3rem;
+      padding: 0 1.25rem;
+      border-radius: 8px;
+    }
+
+    .whatsapp-button svg {
+      width: 1.25rem;
+      height: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    /* Styled as its own card (matching .status-card's look — white
+       background, bordered, rounded) instead of floating raw text/logo/
+       button directly on the page background, which read as unstyled. */
     .top-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 1rem;
+      margin-bottom: 1.25rem;
+      padding: 0.9rem 1.1rem;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
     }
 
+    /* A smaller logo specifically in this compact header bar — the
+       sign-in screen's standalone .brand-logo (below) stays at its
+       original larger size for that full-page brand moment. */
+    .top-bar .brand-logo {
+      height: 2.75rem;
+      width: 2.75rem;
+    }
+
+    /* Stacks the "MauriExam" label directly above the sign-out button —
+       both end up in the same top-left corner (the .top-bar row's "end"
+       side, which in this page's RTL layout is the visual left, matching
+       where #sign-out-button already sits), instead of the label sitting
+       under the logo on the opposite (top-right) side. */
+    .brand-signout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.4rem;
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+
+    /* De-emphasized on purpose (a muted pill, not an accent-colored
+       outline) — signing out isn't the primary action on this page and
+       shouldn't visually compete with "ابدأ الامتحان"/"متابعة الامتحان". */
     #sign-out-button {
       background: transparent;
-      color: var(--accent);
-      border: 1px solid var(--accent);
-      min-height: 2.5rem;
-      padding: 0 1rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      min-height: 2.1rem;
+      padding: 0 0.9rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 999px;
     }
 
     .status-card {
@@ -120,6 +240,23 @@
     .status-card h2 {
       font-size: 1.1rem;
       margin: 0 0 0.5rem;
+    }
+
+    /* The clickable variant of the card title (in_progress/active states
+       only — see status.js) — same accent-button look as .start-button,
+       sized and placed as a heading rather than a full-width footer CTA. */
+    .status-card-title-button {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      font-size: 1.1rem;
+      font-weight: 700;
+      min-height: 2.75rem;
+      line-height: 2.75rem;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      margin: 0 0 0.75rem;
     }
 
     .badge {
@@ -150,6 +287,169 @@
       margin-top: 0.4rem;
     }
 
+    /* Secondary actions (مراجعة خاصة, ورقات المراجعة) sit in one compact
+       row instead of stacking full-width — each is a bonus action, not the
+       primary one, so together they should read as one lightweight strip
+       under "ابدأ/متابعة الامتحان", not two more full-height buttons
+       (operator feedback, 2026-09-20: the dashboard read as crowded once a
+       second secondary action existed). Wraps to two lines on a very narrow
+       phone rather than truncating either label. */
+    .secondary-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .review-link {
+      flex: 1 1 auto;
+      min-width: 9rem;
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      min-height: 2.5rem;
+      line-height: 2.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+
+    /* Chapters + attempt history: informational only, not needed to decide
+       what to tap next — folded into one closed-by-default disclosure so a
+       track with several chapters and a long attempt history doesn't turn
+       its whole card into a wall of text (operator feedback, 2026-09-20:
+       "crowded and messy"). Native <details>/<summary> — no JS, keyboard/
+       screen-reader accessible for free. */
+    .track-details {
+      margin-top: 0.75rem;
+    }
+
+    .track-details summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--accent);
+      padding: 0.4rem 0;
+      list-style: revert;
+    }
+
+    .track-details[open] summary {
+      margin-bottom: 0.3rem;
+    }
+
+    .trial-cta {
+      margin-top: 1.1rem;
+    }
+
+    /* The pre-signin hero (operator feedback, 2026-09-27): a first-time
+       visitor can't actually log in (no self-registration), so this card
+       is the real front door — an accent-tinted, bordered card instead of
+       a plain label+dropdown, so it reads as an invitation, not an
+       afterthought below the login form. */
+    .trial-hero {
+      background: linear-gradient(180deg, #eaf1fc, var(--card-bg));
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      padding: 1.25rem 1.1rem;
+      margin-bottom: 1.25rem;
+      text-align: center;
+    }
+
+    .trial-hero-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 0 0 0.4rem;
+    }
+
+    .trial-hero-body {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 0.9rem;
+    }
+
+    .sample-budget-hint {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 0.9rem;
+    }
+
+    .signin-divider {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0 0 0.75rem;
+    }
+
+    /* Step 1 of the trial flow: a single dropdown of domain names — no
+       chapters, no button per row — so a Candidate picks a track before
+       being shown any detail. Previously every eligible track rendered its
+       full detail card (chapters + trial button) stacked here unconditionally,
+       which turned into a long, messy pre-signin page once several tracks
+       became trial-eligible at once (operator feedback); a follow-up button-
+       list version was then replaced with this native <select> per a later
+       request for a dropdown specifically. */
+    #trial-domain-select {
+      display: block;
+      width: 100%;
+      font-size: 1rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-height: 3rem;
+      margin-bottom: 0.75rem;
+      background: var(--card-bg);
+      color: var(--ink);
+    }
+
+    /* The placeholder option ("اختر تخصصك") — greyed out like a real
+       placeholder, and disabled so re-selecting it isn't possible once a
+       real choice has been made. */
+    #trial-domain-select option[value=""] {
+      color: var(--muted);
+    }
+
+    #trial-domain-select:disabled {
+      opacity: 0.65;
+    }
+
+    /* Step 2: the chosen track's own chapters + trial button — reuses
+       .trial-track-card unchanged, just now rendered on demand into this
+       container instead of once per track up front. */
+    #trial-detail:empty {
+      display: none;
+    }
+
+    /* Lighter than .status-card (this is a pre-signin, not-yet-committed
+       surface) but still groups a track's chapters with its own button —
+       without a wrapper, multiple tracks' chapter lists stacked in a row
+       would read as one undivided list. */
+    .trial-track-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem;
+    }
+
+    .trial-track-card .exam-chapters {
+      margin: 0 0 0.75rem;
+    }
+
+    .trial-track-button {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      min-height: 3rem;
+      line-height: 3rem;
+      font-size: 1rem;
+      font-weight: 700;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
     .badge-active {
       background: var(--active-bg);
       color: var(--active-ink);
@@ -178,6 +478,36 @@
       font-weight: 600;
       color: var(--muted);
       margin: 0 0 0.5rem;
+    }
+
+    /* Shown before the action button (unlike attempt-history, which trails
+       it) — a candidate deciding whether to start should see what the exam
+       covers before being offered the button that commits them to it. */
+    .exam-chapters {
+      margin: 0.4rem 0 0.9rem;
+    }
+
+    .exam-chapters h3 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 0.5rem;
+    }
+
+    .exam-chapters-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .exam-chapters-list li {
+      padding: 0.5rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
     }
 
     .attempt-row {
@@ -215,9 +545,35 @@
       display: none !important;
     }
 
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .lang-toggle-button {
+      min-height: 1.9rem;
+      padding: 0 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 0;
+      background: var(--card-bg);
+      color: var(--muted);
+    }
+
+    .lang-toggle-button[disabled] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      opacity: 1;
+      cursor: default;
+    }
+
     .brand-row {
       display: flex;
-      justify-content: flex-start;
+      align-items: center;
+      justify-content: space-between;
       margin-bottom: 1rem;
     }
 
@@ -249,39 +605,97 @@
   </style>
 </head>
 <body>
-  <div id="loading-screen">
+  <div id="loading-screen" role="status" hidden>
     <img src="./logo-full.png" alt="Mauriexam" />
   </div>
-
+  <script>
+    // Independent of module/CDN loading; never enable the form before Auth resolves.
+    const splash = document.getElementById('loading-screen');
+    splash.hidden = false;
+    setTimeout(() => {
+      if (splash.hidden) return;
+      const isFr = document.documentElement.lang === 'fr';
+      const message = document.createElement('p');
+      message.textContent = isFr
+        ? "Le chargement n'a pas pu aboutir. Vérifiez votre connexion puis réessayez."
+        : 'تعذر إكمال التحميل حتى الآن. تحقق من اتصالك ثم أعد المحاولة.';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = isFr ? 'Recharger' : 'إعادة التحميل';
+      retry.onclick = () => location.reload();
+      const recovery = document.createElement('div');
+      recovery.id = 'loading-recovery';
+      recovery.append(message, retry);
+      splash.replaceChildren(recovery);
+    }, 15000);
+  </script>
   <main>
-    <div class="brand-row">
-      <img class="brand-logo" src="./icon.png" alt="Mauriexam" />
-    </div>
+    <section id="signin-section" hidden>
+      <div class="brand-row">
+        <img class="brand-logo" src="./icon.png" alt="Mauriexam" />
+        <div class="brand-name">MauriExam</div>
+      </div>
+      <div id="signin-lang-toggle" style="display: flex; justify-content: center; margin-bottom: 1rem;"></div>
 
-    <section id="signin-section">
+      <!-- Hero, always visible the instant #signin-section itself is (no
+           JS wait) — operator feedback, 2026-09-27: a first-time visitor
+           has no account to log into (accounts are admin-created, no
+           self-registration), so this free trial is the actual primary
+           action on this page, not the login form below it. The <select>
+           starts disabled with a "loading" placeholder and is populated by
+           populateTrialPicker() a moment later (instantly from a cached
+           copy on a repeat visit) — the card itself never waits on that. -->
+      <div id="trial-picker" class="trial-cta trial-hero">
+        <p class="trial-hero-title" data-i18n="status.trialHeroTitle">🎯 جرّب مجاناً أولاً!</p>
+        <p class="trial-hero-body" data-i18n="status.trialHeroBody">اختر تخصصك وجرّب محاكاة حقيقية لامتحانك — مجاناً وبدون تسجيل.</p>
+        <p id="sample-budget-hint" class="sample-budget-hint" hidden></p>
+        <select id="trial-domain-select" disabled>
+          <option value="" selected disabled data-i18n="status.trialLoading">جارٍ تحميل التخصصات…</option>
+        </select>
+        <div id="trial-detail"></div>
+      </div>
+
+      <p class="signin-divider" data-i18n="status.haveAccount">أو سجّل الدخول إذا كان لديك حساب بالفعل:</p>
+
       <form id="signin-form" novalidate>
         <div id="signin-error" class="message" role="alert" hidden></div>
         <div>
-          <label for="signin-phone">رقم الهاتف</label>
-          <input id="signin-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required />
+          <label for="signin-phone" data-i18n="common.phone">رقم الهاتف</label>
+          <input id="signin-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required disabled />
         </div>
         <div>
-          <label for="signin-password">كلمة المرور</label>
-          <input id="signin-password" name="password" type="password" autocomplete="current-password" required />
+          <label for="signin-password" data-i18n="common.password">كلمة المرور</label>
+          <input id="signin-password" name="password" type="password" autocomplete="current-password" required disabled />
         </div>
-        <button type="submit">تسجيل الدخول</button>
+        <button type="submit" disabled data-i18n="common.signIn">تسجيل الدخول</button>
       </form>
+
+      <div class="whatsapp-help">
+        <p class="whatsapp-help-text" data-i18n="status.whatsappHelp">ليس لديك حساب بعد؟ أو تحتاج مساعدة؟ تواصل معنا عبر واتساب</p>
+        <a class="whatsapp-button" href="https://wa.me/22243043191" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M17.47 14.38c-.29-.15-1.71-.85-1.98-.94-.27-.1-.46-.15-.66.15-.2.29-.76.94-.93 1.13-.17.2-.34.22-.63.07-.29-.15-1.22-.45-2.32-1.43-.86-.76-1.44-1.71-1.6-2-.17-.29-.02-.45.13-.6.13-.13.29-.34.44-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.51-.07-.15-.66-1.59-.9-2.18-.24-.57-.48-.5-.66-.5-.17-.01-.37-.01-.56-.01-.2 0-.51.07-.78.37-.27.29-1.02 1-1.02 2.43 0 1.43 1.05 2.82 1.19 3.01.15.2 2.06 3.14 4.99 4.4.7.3 1.24.48 1.67.61.7.22 1.34.19 1.84.12.56-.08 1.71-.7 1.96-1.37.24-.68.24-1.26.17-1.38-.07-.12-.26-.2-.55-.34z"/>
+            <path fill="currentColor" d="M12.02 2C6.5 2 2 6.48 2 12c0 1.85.5 3.58 1.36 5.07L2 22l5.08-1.33A9.96 9.96 0 0 0 12.02 22C17.55 22 22 17.52 22 12S17.55 2 12.02 2zm0 18.18c-1.66 0-3.2-.46-4.52-1.26l-.32-.19-3.02.79.8-2.94-.21-.31A8.17 8.17 0 0 1 3.82 12c0-4.53 3.68-8.2 8.2-8.2 4.53 0 8.2 3.67 8.2 8.2 0 4.52-3.67 8.18-8.2 8.18z"/>
+          </svg>
+          43043191
+        </a>
+      </div>
     </section>
 
     <section id="status-section" hidden>
       <div class="top-bar">
-        <span></span>
-        <button id="sign-out-button" type="button">تسجيل الخروج</button>
+        <img class="brand-logo" src="./icon.png" alt="Mauriexam" />
+        <div id="status-lang-toggle"></div>
+        <div class="brand-signout">
+          <div class="brand-name">MauriExam</div>
+          <button id="sign-out-button" type="button" data-i18n="common.signOut">تسجيل الخروج</button>
+        </div>
       </div>
       <div id="status-error" class="message" role="alert" hidden></div>
-      <div id="status-empty" hidden>لم تسجل اهتمامك بأي مسار بعد.</div>
+      <div id="status-empty" hidden data-i18n="status.empty">لم تسجل اهتمامك بأي مسار بعد.</div>
       <div id="status-list"></div>
     </section>
+    <noscript><p data-i18n="status.noscript">فعّل JavaScript لتسجيل الدخول واستعمال المحاكاة.</p></noscript>
   </main>
 
   <!--
@@ -294,13 +708,24 @@
     test/activation.test.mjs uses in Node (resolved there via node_modules
     instead). Must appear before any module script that uses these
     specifiers.
+
+    es-module-shims polyfills native <script type="importmap"> support for
+    Safari/iOS Safari < 16.4 (released March 2023) — without it, every
+    module script below silently fails to resolve its bare specifiers on an
+    older Safari and the page hangs forever on its loading state (root cause
+    of reported "can't access the site on Safari" complaints, 2026-09-11).
+    Safari >= 16.4 and every other modern browser already support import
+    maps natively; the shim detects that and does nothing in that case, so
+    this is safe to load unconditionally.
   -->
+  <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
   <script type="importmap">
     {
       "imports": {
         "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
         "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
-        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js",
+        "firebase/functions": "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js"
       }
     }
   </script>

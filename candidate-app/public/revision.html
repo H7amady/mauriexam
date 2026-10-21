@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <script>
+    try {
+      if (localStorage.getItem('mauriexam-ui-lang') === 'fr') {
+        document.documentElement.lang = 'fr';
+        document.documentElement.dir = 'ltr';
+      }
+    } catch {}
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <script type="module" src="./offline.js"></script>
+  <link rel="icon" type="image/png" href="./favicon-32.png" />
+  <title>ورقات المراجعة - Mauriexam</title>
+  <meta name="robots" content="noindex" />
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a1a2e;
+      --muted: #5a5a72;
+      --border: #d6d6e0;
+      --accent: #1e5fbf;
+      --accent-ink: #ffffff;
+      --error: #b3261e;
+      --error-bg: #fbe9e7;
+      --bg: #f5f6fa;
+      --card-bg: #ffffff;
+      --notice-bg: #fff4e0;
+      --notice-ink: #8a5a00;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 0 0 3rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 36rem;
+      padding: 0 1rem;
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg);
+      padding: 1rem 0 0.75rem;
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* Same top-bar home icon as exam.html/review.html/trial.html (operator
+       feedback, 2026-09-20) — replaces the old bottom-of-page text link
+       (#back-link below) so every candidate-facing page offers the same
+       affordance in the same place. */
+    #top-bar-home {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 999px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    #top-bar-home:hover,
+    #top-bar-home:focus-visible {
+      background: var(--card-bg);
+      color: var(--ink);
+    }
+
+    .logo {
+      height: 3.25rem;
+      width: 3.25rem;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .message {
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-size: 0.95rem;
+      background: var(--error-bg);
+      color: var(--error);
+      margin-bottom: 1rem;
+    }
+
+    .notice {
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      background: var(--notice-bg);
+      color: var(--notice-ink);
+      margin-bottom: 1rem;
+    }
+
+    #load-info {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      background: var(--bg);
+      border: none;
+      text-align: center;
+    }
+
+    #load-info img {
+      width: 11rem;
+      max-width: 60vw;
+      animation: loading-pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes loading-pulse {
+      0%, 100% { opacity: 0.55; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+
+    #sheet-title {
+      font-size: 1.3rem;
+      margin: 0 0 0.25rem;
+    }
+
+    #sheet-subtitle {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin: 0 0 0.35rem;
+      line-height: 1.5;
+    }
+
+    #sheet-updated {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin: 0 0 1rem;
+    }
+
+    #sheet-disclaimer {
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+
+    #sheet-how-to-use {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      margin: 0 0 1rem;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    /* Collapsed by default (glossary/distinction lists can run long), but
+       styled as an unmissable card with its own icon and item count — a
+       plain text summary line low in the page read as "maybe this doesn't
+       exist" (operator feedback, 2026-09-20: a bare bottom-of-page link
+       made candidates think the glossary/distinctions feature wasn't
+       actually there). Placed right after "كيف تستخدم هذه الورقة", before
+       the section cards, so both study tools are seen up front rather than
+       only after scrolling past everything else. */
+    .study-tool {
+      background: var(--card-bg);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      margin-bottom: 0.9rem;
+      overflow: hidden;
+    }
+
+    .study-tool summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.9rem 1.1rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .study-tool summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .study-tool summary .chevron {
+      margin-inline-start: auto;
+      transition: transform 0.15s ease;
+    }
+
+    .study-tool[open] summary .chevron {
+      transform: rotate(180deg);
+    }
+
+    .study-tool summary .count-badge {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: 999px;
+      padding: 0.1rem 0.65rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .study-tool[open] summary {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .glossary-list {
+      margin: 0;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    #sheet-distinctions {
+      padding: 1rem 1.1rem;
+    }
+
+    .glossary-list dt {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+
+    .glossary-list dd {
+      margin: 0.15rem 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .distinction-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+      margin-bottom: 0.6rem;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .distinction-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .distinction-card .pair {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 0.3rem;
+      color: var(--accent);
+    }
+
+    .distinction-card .example {
+      display: block;
+      margin-top: 0.3rem;
+      color: var(--muted);
+    }
+
+    #sheet-sources-wrap h3 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 1rem 0 0.5rem;
+    }
+
+    .revision-section {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .revision-section h2 {
+      font-size: 1rem;
+      margin: 0 0 0.15rem;
+      color: var(--accent);
+    }
+
+    .revision-section .section-title {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 0.6rem;
+    }
+
+    .revision-bullets {
+      margin: 0;
+      padding: 0 1.1rem 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .revision-sources {
+      margin: 0.75rem 0 0;
+      padding-top: 0.6rem;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .revision-sources-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .revision-source-link {
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+
+    #sheet-unavailable {
+      background: var(--card-bg);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 1.5rem 1.1rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle-button {
+      min-height: 1.9rem;
+      padding: 0 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 0;
+      background: var(--card-bg);
+      color: var(--muted);
+    }
+
+    .lang-toggle-button[disabled] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      opacity: 1;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top-bar">
+      <img class="logo" src="./icon.png" alt="Mauriexam" />
+      <h1 data-i18n="revision.pageTitle">ورقات المراجعة</h1>
+      <div id="revision-lang-toggle"></div>
+      <a id="top-bar-home" href="./index.html" data-i18n-aria-label="common.home" data-i18n-title="common.home" title="العودة إلى الصفحة الرئيسية" aria-label="العودة إلى الصفحة الرئيسية">🏠</a>
+    </div>
+
+    <div id="load-error" class="message" role="alert" hidden></div>
+    <div id="offline-notice" class="notice" hidden data-i18n="revision.offlineNotice">أنت غير متصل بالإنترنت الآن — تُعرض آخر نسخة تم تحميلها. قد لا تعمل الروابط الخارجية دون اتصال.</div>
+    <div id="load-info" hidden>
+      <img src="./logo-full.png" alt="Mauriexam" />
+      <p data-i18n="common.loading">جارٍ التحميل…</p>
+    </div>
+
+    <div id="sheet-unavailable" hidden data-i18n="revision.sheetUnavailable">لا توجد ورقة مراجعة لهذا المسار بعد. قريبًا!</div>
+
+    <div id="sheet-content" hidden>
+      <h2 id="sheet-title"></h2>
+      <p id="sheet-subtitle" hidden></p>
+      <p id="sheet-updated"></p>
+      <div id="sheet-disclaimer" class="notice" hidden></div>
+      <ul id="sheet-how-to-use" class="revision-bullets" hidden></ul>
+      <details id="sheet-glossary-details" class="study-tool" hidden>
+        <summary>
+          <span data-i18n="revision.glossary">📖 المصطلحات الأساسية</span>
+          <span id="sheet-glossary-count" class="count-badge"></span>
+          <span class="chevron">▾</span>
+        </summary>
+        <dl id="sheet-glossary" class="glossary-list"></dl>
+      </details>
+      <details id="sheet-distinctions-details" class="study-tool" hidden>
+        <summary>
+          <span data-i18n="revision.distinctions">⚖️ فروق مهمة يكثر الخلط فيها</span>
+          <span id="sheet-distinctions-count" class="count-badge"></span>
+          <span class="chevron">▾</span>
+        </summary>
+        <div id="sheet-distinctions"></div>
+      </details>
+      <details id="sheet-written-details" class="study-tool" hidden>
+        <summary>
+          <span data-i18n="revision.writtenPrompts">✍️ مواضيع كتابية مع محاور الإجابة</span>
+          <span id="sheet-written-count" class="count-badge"></span>
+          <span class="chevron">▾</span>
+        </summary>
+        <div id="sheet-written"></div>
+      </details>
+      <details id="sheet-interview-details" class="study-tool" hidden>
+        <summary>
+          <span data-i18n="revision.interviewQuestions">🎤 تحضير المقابلة</span>
+          <span id="sheet-interview-count" class="count-badge"></span>
+          <span class="chevron">▾</span>
+        </summary>
+        <div id="sheet-interview"></div>
+      </details>
+      <div id="sheet-sections"></div>
+      <div id="sheet-sources-wrap" hidden>
+        <h3 data-i18n="revision.generalSources">مصادر عامة</h3>
+        <div id="sheet-sources"></div>
+      </div>
+    </div>
+  </main>
+
+  <!--
+    Import map (AD-8: no bundler) — same pattern as exam.html/review.html,
+    including the es-module-shims polyfill for Safari < 16.4's lack of
+    native import-map support.
+  -->
+  <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+      }
+    }
+  </script>
+  <link rel="modulepreload" href="./firebase-config.js" />
+  <script type="module" src="./revision.js"></script>
+</body>
+</html>

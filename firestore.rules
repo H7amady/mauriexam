@@ -14,6 +14,18 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    // Free-trial feature: an anonymous Firebase Auth session (no phone,
+    // no admin-created account — anyone can get one with zero friction).
+    // Used to deny anonymous sessions direct read access to the `questions`
+    // collection below — the functions/startTrial.js Cloud Function (Admin
+    // SDK, bypasses these rules) does that reading on their behalf and
+    // embeds only the drawn 60 into their own trial attempt document, which
+    // they read via the existing owner-read rule further down. A real
+    // (non-anonymous) candidate is never affected by this function.
+    function isAnonymous() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
     // Story 1.3/1.4 (AD-13): the admin custom claim, set exactly once,
     // out-of-band, by scripts/grant-admin-claim.mjs (AD-12) — never by any
     // in-app path. Nothing here ever grants this claim; it only reads it.
@@ -32,12 +44,157 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/candidates/$(candidateUid)/activations/$(trackId)).data;
     }
 
+    function isPrivateTrack(data) {
+      return data.get('questionBankType', '') == 'private';
+    }
+
+    function ownsPrivateTrack(data) {
+      return isSignedIn() && !isAnonymous() &&
+        data.get('ownerUid', '') is string &&
+        data.get('ownerUid', '').size() > 0 &&
+        data.get('ownerUid', '') == request.auth.uid;
+    }
+
+    function canStartTrack(trackId) {
+      // Preserve legacy attempt behavior for old/missing public metadata.
+      return !exists(/databases/$(database)/documents/tracks/$(trackId)) ||
+        !isPrivateTrack(get(/databases/$(database)/documents/tracks/$(trackId)).data) ||
+        ownsPrivateTrack(get(/databases/$(database)/documents/tracks/$(trackId)).data);
+    }
+
+    // Shared shape/activation checks for both attempt-creation paths below —
+    // factored out since a real exam attempt and a مراجعة خاصة (chapter
+    // review) attempt agree on everything except the field allow-list and
+    // whether attemptCreditsRemaining is checked at all.
+    function isActiveNonExpiredActivation(candidateUid, trackId) {
+      return exists(/databases/$(database)/documents/candidates/$(candidateUid)/activations/$(trackId)) &&
+        candidateActivationData(candidateUid, trackId).status == 'active' &&
+        (!('accessWindowEnd' in candidateActivationData(candidateUid, trackId)) ||
+          candidateActivationData(candidateUid, trackId).accessWindowEnd > request.time);
+    }
+
+    function isWellFormedAttemptCore(data) {
+      return data.candidateUid == request.auth.uid &&
+        data.status == 'in_progress' &&
+        data.startedAt == request.time &&
+        data.answers == {} &&
+        data.questions is list &&
+        data.timeLimitMinutes is number &&
+        data.trackId is string &&
+        data.trackId.size() > 0 &&
+        !data.trackId.matches('.*/.*') &&
+        canStartTrack(data.trackId);
+    }
+
+    // A real, credit-consuming exam attempt (unchanged behavior from before
+    // this function existed — see the `create` rule's own history for why
+    // every one of these checks exists; this is a pure extraction, not a
+    // relaxation).
+    function canCreateExamAttempt(data) {
+      return data.keys().hasOnly(
+          ['candidateUid', 'trackId', 'status', 'startedAt', 'timeLimitMinutes', 'questions', 'answers']) &&
+        isWellFormedAttemptCore(data) &&
+        isActiveNonExpiredActivation(request.auth.uid, data.trackId) &&
+        (!('attemptCreditsRemaining' in candidateActivationData(request.auth.uid, data.trackId)) ||
+          candidateActivationData(request.auth.uid, data.trackId).attemptCreditsRemaining > 0);
+    }
+
+    // مراجعة خاصة (chapter-focused free practice, 2026-09-14): same shape as
+    // a real attempt plus `isChapterReview`/`category`, but deliberately
+    // never checks attemptCreditsRemaining — this mode is meant to be used
+    // as often as the candidate wants between real paid attempts, so it must
+    // never touch or be gated by the credit balance. Still requires an
+    // active, non-expired activation for the track, same as a real attempt —
+    // a candidate with no activation at all still can't start one.
+    function canCreateChapterReviewAttempt(data) {
+      return data.keys().hasOnly(
+          ['candidateUid', 'trackId', 'status', 'startedAt', 'timeLimitMinutes', 'questions', 'answers',
+           'isChapterReview', 'category']) &&
+        data.isChapterReview == true &&
+        data.category is string &&
+        data.category.size() > 0 &&
+        isWellFormedAttemptCore(data) &&
+        isActiveNonExpiredActivation(request.auth.uid, data.trackId);
+    }
+
     // tracks/{trackId} — public read (candidate app needs the dropdown/catalog
-    // without being signed in yet); writes are out of scope for this story
-    // (Epic 2 admin authoring / AD-10 will gate these behind the admin claim).
+    // without being signed in yet). Full authoring (creating a track,
+    // categoryQuotas, timeLimitMinutes, name, ...) stays out of scope here
+    // (Epic 2 admin authoring / AD-10) and script/Admin-SDK-only, same as
+    // ever. The one exception, added 2026-09-21 for the admin console's own
+    // "activate/deactivate a track" control: a signed-in admin may flip
+    // `published` and nothing else — an allow-listed single-field update,
+    // same narrow pattern as every other admin-only toggle in this file
+    // (e.g. candidates/{uid}/activations/{trackId}'s status transitions).
+    // create/delete remain script-only.
     match /tracks/{trackId} {
-      allow read: if true;
-      allow write: if false;
+      allow get: if isAdmin() || !isPrivateTrack(resource.data) || ownsPrivateTrack(resource.data);
+      allow list: if isAdmin() || resource.data.published == true;
+      allow create: if false;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published'])
+        && request.resource.data.published is bool;
+      allow delete: if false;
+    }
+
+    // analytics/{docId} — a deliberately minimal, from-scratch page-visit
+    // counter for the admin dashboard (operator request, 2026-09-21): one
+    // document per UTC calendar day (docId "YYYY-MM-DD"), a single `count`
+    // field incremented by candidate-app's index.html on every load via
+    // `setDoc(..., {count: increment(1)}, {merge: true})`. Firestore
+    // resolves `increment()` server-side *before* rules evaluate, so the
+    // arithmetic checks below (`new == old + 1`, or `== 1` on first write)
+    // see the real committed value, not the sentinel — this is what makes
+    // the rule race-free without a client-side transaction.
+    //
+    // Deliberately writable by anyone, signed in or not: a landing-page
+    // visit can happen before a visitor ever signs in, and this is a
+    // best-effort vanity metric, not a security- or billing-load-bearing
+    // count — accepted tradeoff (same v1-simplicity spirit as AD-16's
+    // client-authoritative scoring): a bad actor could inflate it by
+    // spamming writes, but the worst case is a wrong dashboard number, never
+    // a data-integrity or access-control issue. Only the admin can ever read
+    // it back.
+    match /analytics/{docId} {
+      allow read: if isAdmin();
+      allow create: if docId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count == 1;
+      allow update: if docId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+        && request.resource.data.count == resource.data.count + 1;
+      allow delete: if false;
+    }
+
+    // trackRevisionSheets/{trackId} — ورقات المراجعة (spec-track-revision-sheets,
+    // 2026-09-20): compact study notes per Track, one document per trackId.
+    // Deliberately its own collection rather than a field on the publicly-
+    // readable tracks/{trackId} document — Firestore rules apply per
+    // document, not per field, so gating part of an otherwise-public
+    // document is not expressible; a separate, independently-ruled
+    // collection is the only way to keep this behind activation. Reuses the
+    // exact same isActiveNonExpiredActivation gate a real attempt or
+    // مراجعة خاصة already requires (operator's explicit call, renegotiated
+    // from the spec's original public-read draft): a candidate must have an
+    // active, non-expired activation for this Track to read its sheet.
+    // Anonymous (free-trial) sessions are excluded the same way `questions`
+    // excludes them — a trial session has no activations subcollection at
+    // all, so isActiveNonExpiredActivation already returns false for one
+    // regardless, but the explicit !isAnonymous() keeps this rule legible on
+    // its own without relying on that indirect fact. Written only by the
+    // admin-only publishing script (scripts/publish-revision-sheet.mjs),
+    // never by any candidate-facing code path.
+    match /trackRevisionSheets/{trackId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && !isAnonymous() && isActiveNonExpiredActivation(request.auth.uid, trackId));
+      allow write: if isAdmin();
+    }
+
+    match /privateQuestionBanks/{trackId}/questions/{questionId} {
+      allow read: if isAdmin() ||
+        (isPrivateTrack(get(/databases/$(database)/documents/tracks/$(trackId)).data) &&
+         ownsPrivateTrack(get(/databases/$(database)/documents/tracks/$(trackId)).data));
+      allow write: if isAdmin();
     }
 
     // questions/{questionId} — Story 3.1, client-side model (AD-9, AD-16).
@@ -57,7 +214,26 @@ service cloud.firestore {
     // Write access remains admin-only (AD-10) — scripts/seed-questions.mjs
     // writes via the Admin SDK regardless, so this is unaffected either way.
     match /questions/{questionId} {
-      allow read: if isSignedIn();
+      // Free-trial feature: an anonymous session must never read this
+      // collection directly — the whole point of doing the trial's draw in
+      // functions/startTrial.js (Admin SDK) instead of client-side is that
+      // an anonymous visitor should only ever see the 60 questions already
+      // embedded in their own trial attempt document, never the other ~710.
+      // A real (non-anonymous) candidate's access is unchanged from before.
+      //
+      // Second, independent condition (OR'd — spec-candidate-sample-mvp.md,
+      // 2026-09-27): a fully public "sample" tier, no auth of any kind
+      // needed. Deliberately narrow and content-scoped rather than
+      // session/time-scoped like the trial: only the handful of questions
+      // per Track an admin script has explicitly hand-flagged
+      // `sampleEligible: true` are exposed — never a query over this
+      // collection (no rule here permits `list`), always a direct get() by
+      // an ID the client already has from `tracks/{trackId}.
+      // sampleQuestionIds`. Even a determined visitor reading every flagged
+      // doc directly by ID only ever sees that same small, curated set —
+      // exactly the 2-3 questions the operator chose to show for free,
+      // never a path to the other ~99% of the bank.
+      allow read: if (isSignedIn() && !isAnonymous()) || resource.data.sampleEligible == true;
       allow write: if isAdmin();
     }
 
@@ -107,23 +283,7 @@ service cloud.firestore {
       // Firestore write that skips exam-core.js entirely must not be able
       // to ignore an expired window or exhausted credits.
       allow create: if isSignedIn() &&
-        request.resource.data.keys().hasOnly(
-          ['candidateUid', 'trackId', 'status', 'startedAt', 'timeLimitMinutes', 'questions', 'answers']) &&
-        request.resource.data.candidateUid == request.auth.uid &&
-        request.resource.data.status == 'in_progress' &&
-        request.resource.data.startedAt == request.time &&
-        request.resource.data.answers == {} &&
-        request.resource.data.questions is list &&
-        request.resource.data.timeLimitMinutes is number &&
-        request.resource.data.trackId is string &&
-        request.resource.data.trackId.size() > 0 &&
-        !request.resource.data.trackId.matches('.*/.*') &&
-        exists(/databases/$(database)/documents/candidates/$(request.auth.uid)/activations/$(request.resource.data.trackId)) &&
-        candidateActivationData(request.auth.uid, request.resource.data.trackId).status == 'active' &&
-        (!('accessWindowEnd' in candidateActivationData(request.auth.uid, request.resource.data.trackId)) ||
-          candidateActivationData(request.auth.uid, request.resource.data.trackId).accessWindowEnd > request.time) &&
-        (!('attemptCreditsRemaining' in candidateActivationData(request.auth.uid, request.resource.data.trackId)) ||
-          candidateActivationData(request.auth.uid, request.resource.data.trackId).attemptCreditsRemaining > 0);
+        (canCreateExamAttempt(request.resource.data) || canCreateChapterReviewAttempt(request.resource.data));
 
       // AD-4: while `status == 'in_progress'`, the owning Candidate may
       // write only the `answers` map field — an explicit allow-list via
@@ -258,17 +418,23 @@ service cloud.firestore {
         // An explicit allow-list (AD-4's pattern) rather than a manual
         // per-field equality check: only status, accessWindowEnd, and
         // attemptCreditsRemaining may change; trackId/createdAt are
-        // immutable. status may only move pending -> active (or stay
-        // unchanged, so accessWindowEnd/attemptCreditsRemaining can be
-        // updated independently, e.g. topping up an already-Active
-        // Candidate's credits, per epics.md's "independently" requirement).
+        // immutable. status may move pending -> active (first activation),
+        // or toggle active <-> inactive (2026-09-14: the admin's manual
+        // on/off switch, replacing "attemptCreditsRemaining hitting zero" as
+        // the only way to cut off an already-active Candidate — see
+        // setActivationStatus in admin-core.js) — or stay unchanged, so
+        // accessWindowEnd/attemptCreditsRemaining can still be updated
+        // independently, e.g. topping up an already-Active Candidate's
+        // credits, per epics.md's "independently" requirement.
         allow update: if isAdmin()
           && request.resource.data.trackId == resource.data.trackId
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'accessWindowEnd', 'attemptCreditsRemaining'])
           && (request.resource.data.status == resource.data.status
-            || (resource.data.status == 'pending' && request.resource.data.status == 'active'))
+            || (resource.data.status == 'pending' && request.resource.data.status == 'active')
+            || (resource.data.status == 'active' && request.resource.data.status == 'inactive')
+            || (resource.data.status == 'inactive' && request.resource.data.status == 'active'))
           && (!('accessWindowEnd' in request.resource.data)
             || request.resource.data.accessWindowEnd is timestamp)
           && (!('attemptCreditsRemaining' in request.resource.data)

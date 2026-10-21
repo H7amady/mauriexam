@@ -16,15 +16,19 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
+  getDocsFromServer,
   query,
   where,
+  setDoc,
   updateDoc,
   runTransaction,
   serverTimestamp,
 } from 'firebase/firestore';
-import { drawQuestions, DrawError } from './exam-draw.js';
+import { drawQuestions, drawFromCategory, DrawError } from './exam-draw.js';
+import { retryTransientRead } from './review-access.js';
 import { scoreAttempt } from './exam-score.js';
+import { buildBankCoverage } from './bank-coverage.js';
+import { loadCompletedAttempts } from './status-core.js';
 
 /**
  * Thrown by `startOrResumeAttempt` when starting a *new* Attempt is blocked
@@ -75,10 +79,18 @@ function toDateOrNull(value) {
  * Throws `StartAttemptError` on failure; returns normally (no return value)
  * when the activation is usable.
  *
+ * `checkCredits` (default `true`) exists for مراجعة خاصة (chapter-focused
+ * free practice, 2026-09-14): that mode is free and unlimited by design and
+ * must never be blocked by (or decrement) `attemptCreditsRemaining`, but it
+ * still needs the exact same active/non-expired-window checks a real
+ * attempt gets — passing `false` here reuses this logic instead of
+ * duplicating the window-validation branch in a second function.
+ *
  * @param {{status?: string, accessWindowEnd?: unknown, attemptCreditsRemaining?: unknown}|null|undefined} activation
  * @param {Date} [now]
+ * @param {boolean} [checkCredits]
  */
-export function assertActivationCanStartAttempt(activation, now = new Date()) {
+export function assertActivationCanStartAttempt(activation, now = new Date(), checkCredits = true) {
   if (!activation || activation.status !== 'active') {
     throw new StartAttemptError('not-active', 'هذا المترشح غير مفعل لهذا المسار.');
   }
@@ -99,7 +111,7 @@ export function assertActivationCanStartAttempt(activation, now = new Date()) {
     }
   }
 
-  if (isPresent(activation.attemptCreditsRemaining)) {
+  if (checkCredits && isPresent(activation.attemptCreditsRemaining)) {
     if (!Number.isInteger(activation.attemptCreditsRemaining)) {
       throw new StartAttemptError(
         'invalid-activation',
@@ -189,9 +201,12 @@ async function loadAttempt(db, attemptId) {
  * @param {import('firebase/auth').User} params.user signed-in Candidate (needs `.uid`)
  * @param {import('firebase/firestore').Firestore} params.db
  * @param {string} params.trackId
+ * @param {typeof loadCompletedAttempts} [params.loadHistory] injectable history
+ *   reader; production defaults to server-confirmed completed attempts.
  * @returns {Promise<{attemptId: string, resumed: boolean, data: object}>}
  */
-export async function startOrResumeAttempt({ user, db, trackId }) {
+export async function startOrResumeAttempt({ user, db, trackId, loadHistory = loadCompletedAttempts }) {
+  if (globalThis.navigator?.onLine === false) throw new StartAttemptError('offline', 'اتصل بالإنترنت لبدء محاولة.');
   const uid = user.uid;
   const activationRef = doc(db, 'candidates', uid, 'activations', trackId);
 
@@ -211,88 +226,115 @@ export async function startOrResumeAttempt({ user, db, trackId }) {
     throw new StartAttemptError('track-not-found', 'هذا المسار غير موجود.');
   }
   const track = trackSnap.data();
+  if (track.questionBankType === 'private' &&
+      (user.isAnonymous || typeof track.ownerUid !== 'string' || !track.ownerUid || track.ownerUid !== uid)) {
+    throw new StartAttemptError('permission-denied', 'هذا المسار خاص بحساب آخر.');
+  }
 
   const questionsQuery = query(
-    collection(db, 'questions'),
+    track.questionBankType === 'private'
+      ? collection(db, 'privateQuestionBanks', trackId, 'questions')
+      : collection(db, 'questions'),
     where('trackId', '==', trackId),
     where('status', '==', 'approved')
   );
-  const questionsSnapshot = await getDocs(questionsQuery);
-  const approvedQuestions = questionsSnapshot.docs.map(mapQuestionDoc);
-
-  let drawnQuestions;
+  let questionsSnapshot;
   try {
-    drawnQuestions = drawQuestions(approvedQuestions, track.categoryQuotas || {});
+    questionsSnapshot = await retryTransientRead(() => getDocsFromServer(questionsQuery));
   } catch (error) {
-    if (error instanceof DrawError) {
-      throw new StartAttemptError(error.code, error.message);
-    }
-    throw error;
+    throw Object.assign(new StartAttemptError('history-load-failed', 'تعذر تحميل الأسئلة أو سجل المحاولات. تحقق من الاتصال وأعد المحاولة؛ لم تُستهلك أي محاولة.'), { cause: error });
   }
+  const approvedQuestions = questionsSnapshot.docs.map(mapQuestionDoc);
 
   const newAttemptRef = doc(collection(db, 'attempts'));
 
   let outcome;
-  try {
-    outcome = await runTransaction(db, async (transaction) => {
-      const activationSnap = await transaction.get(activationRef);
-      const activation = activationSnap.exists() ? activationSnap.data() : null;
+  for (let retry = 0; ; retry += 1) {
+    try {
+      outcome = await runTransaction(db, async (transaction) => {
+        const activationSnap = await transaction.get(activationRef);
+        const activation = activationSnap.exists() ? activationSnap.data() : null;
 
-      // The actual atomicity guarantee (see docstring): whichever concurrent
-      // transaction's *read* here already observes a lock, resumes instead
-      // of writing anything.
-      if (activation?.inProgressAttemptId) {
-        return { resumed: true, attemptId: activation.inProgressAttemptId };
-      }
+        // The actual atomicity guarantee (see docstring): whichever concurrent
+        // transaction's *read* here already observes a lock, resumes instead
+        // of writing anything.
+        if (activation?.inProgressAttemptId) {
+          return { resumed: true, attemptId: activation.inProgressAttemptId };
+        }
 
-      assertActivationCanStartAttempt(activation);
+        assertActivationCanStartAttempt(activation);
 
-      transaction.set(newAttemptRef, {
-        candidateUid: uid,
-        trackId,
-        status: 'in_progress',
-        startedAt: serverTimestamp(),
-        timeLimitMinutes: track.timeLimitMinutes,
-        questions: drawnQuestions,
-        answers: {},
+        // Enclose history in the activation's transaction version. Another tab
+        // can start AND finish while this query runs, leaving the lock null
+        // again. Its activation writes invalidate this read, so a retry must
+        // reload history and redraw rather than reuse an earlier selection.
+        let history = [];
+        try {
+          if (!user.isAnonymous) history = await loadHistory(db, uid, trackId, { requireServer: true });
+        } catch (error) {
+          throw Object.assign(new StartAttemptError('history-load-failed', 'تعذر تحميل سجل المحاولات. تحقق من الاتصال وأعد المحاولة؛ لم تُستهلك أي محاولة.'), { cause: error });
+        }
+        let drawnQuestions;
+        try {
+          drawnQuestions = drawQuestions(approvedQuestions, track.categoryQuotas || {}, Math.random,
+            user.isAnonymous ? null : buildBankCoverage(approvedQuestions, history, uid, trackId), track.weightDrawPolicy);
+        } catch (error) {
+          if (error instanceof DrawError) throw new StartAttemptError(error.code, error.message);
+          throw error;
+        }
+
+        transaction.set(newAttemptRef, {
+          candidateUid: uid,
+          trackId,
+          status: 'in_progress',
+          startedAt: serverTimestamp(),
+          timeLimitMinutes: track.timeLimitMinutes,
+          questions: drawnQuestions,
+          answers: {},
+        });
+
+        const activationUpdate = { inProgressAttemptId: newAttemptRef.id };
+        if (Number.isInteger(activation.attemptCreditsRemaining)) {
+          activationUpdate.attemptCreditsRemaining = activation.attemptCreditsRemaining - 1;
+        }
+        transaction.update(activationRef, activationUpdate);
+
+        return { resumed: false, attemptId: newAttemptRef.id };
       });
-
-      const activationUpdate = { inProgressAttemptId: newAttemptRef.id };
-      if (Number.isInteger(activation.attemptCreditsRemaining)) {
-        activationUpdate.attemptCreditsRemaining = activation.attemptCreditsRemaining - 1;
+      break;
+    } catch (transactionError) {
+      // Concurrency correction (this catch, not an SDK-internal retry, is what
+      // actually completes the atomicity guarantee — see docstring "the
+      // losing side's commit is denied, not silently retried"). If our own
+      // transaction lost the race — another call's transaction committed
+      // first, moving `inProgressAttemptId` from null to *their* Attempt's id
+      // between our read and our own commit attempt — Firestore evaluates our
+      // commit's write against that now-changed document, and our rule's own
+      // `inProgressAttemptId == null` precondition (firestore.rules,
+      // activations/{trackId}) legitimately no longer holds. That surfaces as
+      // this transaction's own commit being denied (`permission-denied`), not
+      // as a transparently-retried version-mismatch — Firestore's
+      // conflict-vs-rules-denial distinction, and the client SDK only retries
+      // the former automatically. So: re-read the activation document plainly
+      // (outside any transaction) and, if a lock is now held, resume whatever
+      // Attempt actually won — rather than surfacing a spurious failure to a
+      // Candidate who, from their own perspective, simply started an Attempt.
+      // Any other failure (a genuine validation error from
+      // assertActivationCanStartAttempt, a real permission issue, ...) is
+      // rethrown unchanged: the lock will still be unset in that case, so the
+      // check below naturally falls through to the original error.
+      const postSnap = await getDoc(activationRef);
+      const postActivation = postSnap.exists() ? postSnap.data() : null;
+      if (postActivation?.inProgressAttemptId) {
+        const resumed = await loadAttempt(db, postActivation.inProgressAttemptId);
+        if (resumed) return resumed;
       }
-      transaction.update(activationRef, activationUpdate);
-
-      return { resumed: false, attemptId: newAttemptRef.id };
-    });
-  } catch (transactionError) {
-    // Concurrency correction (this catch, not an SDK-internal retry, is what
-    // actually completes the atomicity guarantee — see docstring "the
-    // losing side's commit is denied, not silently retried"). If our own
-    // transaction lost the race — another call's transaction committed
-    // first, moving `inProgressAttemptId` from null to *their* Attempt's id
-    // between our read and our own commit attempt — Firestore evaluates our
-    // commit's write against that now-changed document, and our rule's own
-    // `inProgressAttemptId == null` precondition (firestore.rules,
-    // activations/{trackId}) legitimately no longer holds. That surfaces as
-    // this transaction's own commit being denied (`permission-denied`), not
-    // as a transparently-retried version-mismatch — Firestore's
-    // conflict-vs-rules-denial distinction, and the client SDK only retries
-    // the former automatically. So: re-read the activation document plainly
-    // (outside any transaction) and, if a lock is now held, resume whatever
-    // Attempt actually won — rather than surfacing a spurious failure to a
-    // Candidate who, from their own perspective, simply started an Attempt.
-    // Any other failure (a genuine validation error from
-    // assertActivationCanStartAttempt, a real permission issue, ...) is
-    // rethrown unchanged: the lock will still be unset in that case, so the
-    // check below naturally falls through to the original error.
-    const postSnap = await getDoc(activationRef);
-    const postActivation = postSnap.exists() ? postSnap.data() : null;
-    if (postActivation?.inProgressAttemptId) {
-      const resumed = await loadAttempt(db, postActivation.inProgressAttemptId);
-      if (resumed) return resumed;
+      // Rules may reject stale credit values before Firestore reports version
+      // contention. A completed intervening attempt has already cleared its
+      // lock, so bounded fresh transactions must reload history in this case.
+      if (transactionError.code === 'permission-denied' && retry < 2) continue;
+      throw transactionError;
     }
-    throw transactionError;
   }
 
   if (outcome.resumed) {
@@ -306,6 +348,107 @@ export async function startOrResumeAttempt({ user, db, trackId }) {
 
   const createdSnap = await getDoc(newAttemptRef);
   return { attemptId: newAttemptRef.id, resumed: false, data: createdSnap.data() };
+}
+
+/**
+ * مراجعة خاصة (chapter-focused free practice, 2026-09-14): starts a new,
+ * always-fresh Attempt scoped to ONE Category of one Track, drawing exactly
+ * `count` questions via `drawFromCategory` rather than the full mixed-exam
+ * `drawQuestions`. Unlike `startOrResumeAttempt`, this:
+ *
+ *  - Never touches `attemptCreditsRemaining` or the activation's
+ *    `inProgressAttemptId` lock (`assertActivationCanStartAttempt` is called
+ *    with `checkCredits = false`) — this mode is free, unlimited practice a
+ *    Candidate can start as many times as they want, so there's nothing
+ *    scarce here for a transaction to protect; a plain `setDoc` is enough,
+ *    with firestore.rules' `canCreateChapterReviewAttempt` as the real
+ *    enforcement boundary regardless of what this client sends.
+ *  - Has no resume path — calling this again always creates another fresh
+ *    Attempt rather than finding an existing one. An abandoned session
+ *    simply sits `in_progress` unfinished, exactly like an abandoned real
+ *    Attempt already can; nothing about resuming a real Attempt changes.
+ *  - Still requires an active, non-expired activation for the Track (same
+ *    check a real Attempt gets, minus the credits clause) — a Candidate
+ *    with no activation at all, or an expired one, still can't start one.
+ *
+ * @param {object} params
+ * @param {import('firebase/auth').User} params.user signed-in Candidate (needs `.uid`)
+ * @param {import('firebase/firestore').Firestore} params.db
+ * @param {string} params.trackId
+ * @param {string} params.category exact Category name to draw from
+ * @param {number} params.count how many questions to draw
+ * @param {typeof loadCompletedAttempts} [params.loadHistory] injectable
+ *   history reader, same default/purpose as `startOrResumeAttempt`'s.
+ * @returns {Promise<{attemptId: string, data: object}>}
+ */
+export async function startChapterReview({ user, db, trackId, category, count, loadHistory = loadCompletedAttempts }) {
+  if (globalThis.navigator?.onLine === false) throw new StartAttemptError('offline', 'اتصل بالإنترنت لبدء المراجعة الخاصة.');
+  const uid = user.uid;
+
+  const activationSnap = await getDoc(doc(db, 'candidates', uid, 'activations', trackId));
+  const activation = activationSnap.exists() ? activationSnap.data() : null;
+  assertActivationCanStartAttempt(activation, new Date(), false);
+
+  const trackSnap = await getDoc(doc(db, 'tracks', trackId));
+  if (!trackSnap.exists()) {
+    throw new StartAttemptError('track-not-found', 'هذا المسار غير موجود.');
+  }
+  const track = trackSnap.data();
+  if (track.questionBankType === 'private' &&
+      (user.isAnonymous || typeof track.ownerUid !== 'string' || !track.ownerUid || track.ownerUid !== uid)) {
+    throw new StartAttemptError('permission-denied', 'هذا المسار خاص بحساب آخر.');
+  }
+
+  const questionsQuery = query(
+    track.questionBankType === 'private'
+      ? collection(db, 'privateQuestionBanks', trackId, 'questions')
+      : collection(db, 'questions'),
+    where('trackId', '==', trackId),
+    where('status', '==', 'approved')
+  );
+  let questionsSnapshot;
+  try {
+    questionsSnapshot = await retryTransientRead(() => getDocsFromServer(questionsQuery));
+  } catch (error) {
+    throw Object.assign(new StartAttemptError('history-load-failed', 'تعذر تحميل الأسئلة. تحقق من الاتصال وأعد المحاولة.'), { cause: error });
+  }
+  const approvedQuestions = questionsSnapshot.docs.map(mapQuestionDoc);
+
+  let history = [];
+  try {
+    if (!user.isAnonymous) history = await loadHistory(db, uid, trackId, { requireServer: true });
+  } catch (error) {
+    throw Object.assign(new StartAttemptError('history-load-failed', 'تعذر تحميل سجل المحاولات. تحقق من الاتصال وأعد المحاولة.'), { cause: error });
+  }
+
+  let drawnQuestions;
+  try {
+    drawnQuestions = drawFromCategory(approvedQuestions, category, count, Math.random,
+      user.isAnonymous ? null : buildBankCoverage(approvedQuestions, history, uid, trackId));
+  } catch (error) {
+    if (error instanceof DrawError) throw new StartAttemptError(error.code, error.message);
+    throw error;
+  }
+
+  const newAttemptRef = doc(collection(db, 'attempts'));
+  await setDoc(newAttemptRef, {
+    candidateUid: uid,
+    trackId,
+    status: 'in_progress',
+    startedAt: serverTimestamp(),
+    // No per-track timeLimitMinutes applies to a chapter-only session — the
+    // same ~2 minutes/question budget the full 60-question/120-minute exam
+    // uses, floored so a very small count still gets a workable amount of
+    // time.
+    timeLimitMinutes: Math.max(5, Math.round(count * 2)),
+    questions: drawnQuestions,
+    answers: {},
+    isChapterReview: true,
+    category,
+  });
+
+  const createdSnap = await getDoc(newAttemptRef);
+  return { attemptId: newAttemptRef.id, data: createdSnap.data() };
 }
 
 /**
@@ -354,6 +497,7 @@ export function createKeyedQueue() {
 }
 
 const answerSaveQueue = createKeyedQueue();
+const pendingAnswerSaves = new Map();
 
 /**
  * Review-gate fix: exam.js's per-checkbox change handler previously called
@@ -376,9 +520,17 @@ const answerSaveQueue = createKeyedQueue();
  * @param {string[]} optionIds
  */
 export function queueSaveAnswer(db, attemptId, questionId, optionIds) {
-  return answerSaveQueue(`${attemptId}:${questionId}`, () =>
+  const task = answerSaveQueue(`${attemptId}:${questionId}`, () =>
     saveAnswer(db, attemptId, questionId, optionIds)
   );
+  const tasks = pendingAnswerSaves.get(attemptId) || new Map();
+  const record = { task, db, questionId, optionIds: [...optionIds] };
+  tasks.set(questionId, record); pendingAnswerSaves.set(attemptId, tasks);
+  task.then(() => {
+    if (tasks.get(questionId) === record) tasks.delete(questionId);
+    if (!tasks.size) pendingAnswerSaves.delete(attemptId);
+  }, () => { record.task = null; }); // Retry the latest values, not a rejected promise.
+  return task;
 }
 
 /**
@@ -421,6 +573,10 @@ export class SubmitAttemptError extends Error {
  * @returns {Promise<{alreadySubmitted: boolean, score: {totalPoints: number, maxPoints: number, scaledOutOf20: number}}>}
  */
 export async function submitAttempt({ user, db, attemptId }) {
+  while (pendingAnswerSaves.get(attemptId)?.size) {
+    await Promise.all([...pendingAnswerSaves.get(attemptId).values()].map(record =>
+      record.task || queueSaveAnswer(record.db, attemptId, record.questionId, record.optionIds)));
+  }
   const attemptRef = doc(db, 'attempts', attemptId);
 
   return runTransaction(db, async (transaction) => {
@@ -457,5 +613,64 @@ export async function submitAttempt({ user, db, attemptId }) {
     }
 
     return { alreadySubmitted: false, score: persistedScore };
+  });
+}
+
+// Each call reconciles and performs one rules-compatible transaction: save
+// latest choices first, then a subsequent call confirms submission. A
+// completed server attempt always wins. No extra credit is consumed.
+export async function commitAttemptSnapshot({ user, db, snapshot }) {
+  if (!user || user.uid !== snapshot.uid) throw new Error('invalid-owner');
+  const ref = doc(db, 'attempts', snapshot.attemptId);
+  const equal = (a = {}, b = {}) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+  return runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('attempt-not-found');
+    const remote = snap.data();
+    if (remote.candidateUid !== user.uid || remote.trackId !== snapshot.trackId) throw new Error('invalid-owner');
+    const normalized = { ...remote, startedAt: remote.startedAt.toMillis() };
+    if (remote.status === 'completed') return normalized;
+    if (!snapshot.dirty && !snapshot.pending) return normalized;
+    // Not while finishing (`pending`): a genuinely different, newer remote
+    // answer set is a real signal something else already wrote to this
+    // Attempt, and blindly taking local over it could silently discard that
+    // other write — the existing, deliberate protection this throw exists
+    // for (see its own test).
+    //
+    // While finishing, though, that same throw was a dead end: "reload and
+    // retry" (the only UI response to it) changes nothing about *why* it
+    // failed, since the divergence itself never resolves — reloading just
+    // replays the identical commit against the identical remote state and
+    // fails the identical way, locking the candidate out of an exam they'd
+    // already finished (operator report, 2026-09-16, and confirmed by
+    // tracing exactly this replay). A candidate who is submitting has
+    // already made their final choice; there is no legitimate "other write"
+    // for a same-candidate final submit to defer to, so this proceeds
+    // instead of erroring.
+    if (!snapshot.pending && !equal(remote.answers, snapshot.baseAnswers) && !equal(remote.answers, snapshot.data.answers)) {
+      throw new Error('remote-conflict');
+    }
+    // Merge, never replace: a stale local snapshot (a second tab/device that
+    // never saw this attempt's later progress, or a reopened tab whose own
+    // cache predates it) must not erase answers only the *other* session
+    // synced — regression found 2026-09-17 (live "finished with zero score,
+    // no answers stored" reports): the first version of this fix used local
+    // answers outright as authoritative on finish, so a stale session's own
+    // near-empty view of `answers` silently overwrote a richer remote map on
+    // completion. Local still wins per-question it actually touched (that is
+    // this session's genuine "final choice" for that question), but any
+    // question this session's local map has no entry for at all keeps
+    // whatever the server already has for it.
+    const answers = { ...(remote.answers || {}), ...(snapshot.data.answers || {}) };
+    // Rules intentionally separate answer saves from lifecycle updates.
+    // The controller drains this acknowledged save before retrying submit.
+    if (!snapshot.pending || !equal(remote.answers, answers)) { tx.update(ref, { answers }); return { ...normalized, answers }; }
+    const activationRef = doc(db, 'candidates', user.uid, 'activations', remote.trackId);
+    const activation = await tx.get(activationRef);
+    const score = scoreAttempt(remote.questions || [], answers);
+    const aggregate = { totalPoints: score.totalPoints, maxPoints: score.maxPoints, scaledOutOf20: score.scaledOutOf20 };
+    tx.update(ref, { status: 'completed', score: aggregate, submittedAt: serverTimestamp() });
+    if (activation.exists() && activation.data().inProgressAttemptId === snapshot.attemptId) tx.update(activationRef, { inProgressAttemptId: null });
+    return { ...normalized, answers, status: 'completed', score: aggregate };
   });
 }
