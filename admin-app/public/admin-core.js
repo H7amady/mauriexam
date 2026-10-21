@@ -99,6 +99,26 @@ export function buildCandidateTrackRows(tracks, activationsByTrack) {
   }));
 }
 
+export function candidateSessionSummary(profile = {}) {
+  const label = typeof profile.activeSessionDeviceLabel === 'string'
+    ? profile.activeSessionDeviceLabel.trim().slice(0, 80)
+    : '';
+  let claimedAt = null;
+  try {
+    const value = profile.activeSessionClaimedAt?.toDate?.() ?? profile.activeSessionClaimedAt;
+    if (value) {
+      const parsed = value instanceof Date ? value : new Date(value);
+      if (Number.isFinite(parsed.getTime())) claimedAt = parsed;
+    }
+  } catch {}
+  return { active: Boolean(label || claimedAt), label, claimedAt };
+}
+
+export async function forceCandidateSessionReset(functions, candidateUid, callFunction = httpsCallable) {
+  if (typeof candidateUid !== 'string' || !candidateUid.trim()) throw new Error('candidate-uid-required');
+  return (await callFunction(functions, 'resetCandidateSession')({ candidateUid: candidateUid.trim() })).data;
+}
+
 /**
  * Creates a new, already-Active Candidate account (FR-1, AD-11, AD-13,
  * AD-15) in one admin-console action:

@@ -427,6 +427,12 @@
         <div id="topup-section" hidden>
           <p>المترشح: <strong id="topup-candidate-label"></strong></p>
 
+          <div id="candidate-session-panel" class="hint" style="margin-bottom: 1rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem;">
+            <strong>الجهاز النشط:</strong> <span id="candidate-session-summary">لا توجد معلومات عن جهاز نشط.</span>
+            <button id="candidate-session-reset" type="button" hidden style="margin-right: 0.75rem;">فصل الحساب من الأجهزة</button>
+            <span id="candidate-session-result" role="status"></span>
+          </div>
+
           <div id="candidate-profile-section" style="margin-bottom: 1.25rem;">
             <h3 style="font-size: 0.95rem; margin: 0 0 0.6rem;">ملف المترشح — كل الامتحانات</h3>
             <p id="candidate-profile-empty" class="hint" style="font-size: 0.85rem; color: var(--muted);" hidden>

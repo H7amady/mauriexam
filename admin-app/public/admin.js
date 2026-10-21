@@ -22,6 +22,8 @@ import {
   loadVisitStats,
   countActiveCandidates,
   buildCandidateTrackRows,
+  candidateSessionSummary,
+  forceCandidateSessionReset,
 } from './admin-core.js';
 
 // Trims a score to at most 2 decimals without trailing zeros — same
@@ -101,8 +103,12 @@ const historyEmpty = document.getElementById('candidate-history-empty');
 const candidateProfileEmpty = document.getElementById('candidate-profile-empty');
 const candidateProfileTable = document.getElementById('candidate-profile-table');
 const candidateProfileTableBody = candidateProfileTable.querySelector('tbody');
+const candidateSessionSummaryEl = document.getElementById('candidate-session-summary');
+const candidateSessionResetButton = document.getElementById('candidate-session-reset');
+const candidateSessionResult = document.getElementById('candidate-session-result');
 
 let foundCandidateUid = null;
+let foundCandidateProfile = null;
 // trackId -> display name, populated once by renderTrackSelects and reused
 // here so rendering a candidate's history never needs its own extra
 // getDocs('tracks') round trip. Falls back to the raw trackId if a Track
@@ -115,6 +121,30 @@ let trackNamesById = new Map();
 // round trip. Cleared back to null on every new lookup.
 let foundCandidateActivationsByTrack = null;
 let loadedTracks = [];
+
+function renderCandidateSession() {
+  const summary = candidateSessionSummary(foundCandidateProfile || {});
+  candidateSessionSummaryEl.textContent = summary.active
+    ? `${summary.label || 'جهاز غير معروف'}${summary.claimedAt ? ` — منذ ${summary.claimedAt.toLocaleString('ar')}` : ''}`
+    : 'لا توجد معلومات عن جهاز نشط.';
+  candidateSessionResetButton.hidden = !foundCandidateUid || !summary.active;
+}
+
+candidateSessionResetButton.addEventListener('click', async () => {
+  if (!foundCandidateUid || !confirm('سيتم فصل الحساب من الجهاز الحالي. هل تريد المتابعة؟')) return;
+  candidateSessionResetButton.disabled = true;
+  candidateSessionResult.textContent = '';
+  try {
+    await forceCandidateSessionReset(functions, foundCandidateUid);
+    foundCandidateProfile = { ...(foundCandidateProfile || {}), activeSessionDeviceLabel: '', activeSessionClaimedAt: null };
+    candidateSessionResult.textContent = 'تم فصل الحساب. يمكن للمترشح تسجيل الدخول من جديد.';
+    renderCandidateSession();
+  } catch (error) {
+    candidateSessionResult.textContent = `تعذر فصل الحساب: ${error?.message || error}`;
+  } finally {
+    candidateSessionResetButton.disabled = false;
+  }
+});
 
 // -- Candidate list by Track (see who still has attempts remaining) -----
 
@@ -642,6 +672,7 @@ lookupForm.addEventListener('submit', async (event) => {
       return;
     }
     foundCandidateUid = candidate.uid;
+    foundCandidateProfile = candidate;
     const [activations, attemptHistory] = await Promise.all([
       loadCandidateActivations(db, candidate.uid),
       loadCandidateAttemptHistory(db, candidate.uid),
@@ -650,6 +681,8 @@ lookupForm.addEventListener('submit', async (event) => {
     foundCandidateActivationsByTrack = new Map(activations.map((activation) => [activation.trackId, activation]));
     topupCandidateLabel.textContent = candidate.phone || candidate.uid;
     topupSection.hidden = false;
+    candidateSessionResult.textContent = '';
+    renderCandidateSession();
     renderTopupCurrentStatus();
     renderCandidateProfile();
     renderCandidateHistory(attemptHistory);
