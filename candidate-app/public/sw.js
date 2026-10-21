@@ -17,8 +17,8 @@
 // one-shot lever, not a standing setting: back to `false` right away so it
 // doesn't switch code under a candidate mid-attempt on some future routine
 // deploy.
-const FORCE_TAKEOVER = false;
-const RELEASE = 'candidate-shell-20261021-single-active-device';
+const FORCE_TAKEOVER = true;
+const RELEASE = 'candidate-shell-20261021-login-repair';
 const LOCAL = ['index.html', 'exam.html', 'trial.html', 'sample.html', 'results.html', 'review.html', 'revision.html', 'offline.js',
   'firebase-config.js', 'auth-storage.js', 'alias.js', 'status.js', 'status-core.js', 'track-experience.js', 'exam.js',
   'exam-core.js', 'exam-draw.js', 'exam-score.js', 'bank-coverage.js', 'trial.js', 'trial-core.js',
