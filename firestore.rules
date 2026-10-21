@@ -30,11 +30,14 @@ service cloud.firestore {
     // out-of-band, by scripts/grant-admin-claim.mjs (AD-12) — never by any
     // in-app path. Nothing here ever grants this claim; it only reads it.
     function isAdmin() {
-      return isSignedIn() && request.auth.token.admin == true;
+      return isSignedIn() &&
+        request.auth.token.keys().hasAll(['admin']) &&
+        request.auth.token.admin == true;
     }
 
     function hasCurrentCandidateSession(uid) {
       return isOwner(uid) && !isAnonymous() &&
+        request.auth.token.keys().hasAll(['candidateSession', 'sessionGeneration']) &&
         request.auth.token.candidateSession == true &&
         request.auth.token.sessionGeneration is int &&
         exists(/databases/$(database)/documents/candidates/$(uid)) &&
@@ -244,7 +247,8 @@ service cloud.firestore {
       // doc directly by ID only ever sees that same small, curated set —
       // exactly the 2-3 questions the operator chose to show for free,
       // never a path to the other ~99% of the bank.
-      allow read: if (isSignedIn() && !isAnonymous() && hasCurrentCandidateSession(request.auth.uid)) || resource.data.sampleEligible == true;
+      allow read: if (isSignedIn() && !isAnonymous() && hasCurrentCandidateSession(request.auth.uid)) ||
+        (resource.data.keys().hasAll(['sampleEligible']) && resource.data.sampleEligible == true);
       allow write: if isAdmin();
     }
 

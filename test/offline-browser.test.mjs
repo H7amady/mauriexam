@@ -8,9 +8,15 @@ import { pathToFileURL } from 'node:url';
 // exam/trial/core/session/controller and results/status modules run unchanged.
 const fixtureSDK = `
 const listeners = new Set();
-const auth = { currentUser: JSON.parse(localStorage.getItem('fixture-user') || 'null'), authStateReady: async () => {} };
-function setUser(user) { auth.currentUser = user; localStorage.setItem('fixture-user', JSON.stringify(user)); for(const fn of listeners) fn(user); }
-window.addEventListener('storage', e => { if(e.key === 'fixture-user') { auth.currentUser = JSON.parse(e.newValue); for(const fn of listeners) fn(auth.currentUser); } });
+function inflateUser(user) {
+  if(!user) return null;
+  return {...user, getIdTokenResult: async () => ({claims:user.isAnonymous
+    ? {firebase:{sign_in_provider:'anonymous'}}
+    : {candidateSession:true,sessionGeneration:1}})};
+}
+const auth = { currentUser: inflateUser(JSON.parse(localStorage.getItem('fixture-user') || 'null')), authStateReady: async () => {} };
+function setUser(user) { auth.currentUser = inflateUser(user); localStorage.setItem('fixture-user', JSON.stringify(user)); for(const fn of listeners) fn(auth.currentUser); }
+window.addEventListener('storage', e => { if(e.key === 'fixture-user') { auth.currentUser = inflateUser(JSON.parse(e.newValue)); for(const fn of listeners) fn(auth.currentUser); } });
 async function rpc(op, payload) {
   const response = await fetch('/fixture-rpc', { method:'POST', body:JSON.stringify({op,payload,uid:auth.currentUser?.uid}) });
   const result = await response.json(); if(!response.ok) throw Object.assign(new Error(result.code), {code:result.code}); return result;
@@ -33,6 +39,8 @@ export const getDocsFromServer = getDocs;
 export function onSnapshot(ref, fn, error) { let active=true; getDocs(ref).then(s=>{if(active)fn(s)},e=>{if(active)error(e)}); return ()=>{active=false}; }
 export const serverTimestamp = () => ({serverTimestamp:true});
 export async function updateDoc(ref, data) { await rpc('write',[{path:ref.path,data}]); }
+export async function setDoc(ref, data) { await rpc('write',[{path:ref.path,data}]); }
+export const increment = value => ({increment:value});
 export async function runTransaction(_, fn) { const updates=[]; const value=await fn({get:getDoc,update:(ref,data)=>updates.push({path:ref.path,data}),set:(ref,data)=>updates.push({path:ref.path,data})}); if(updates.length) await rpc('write',updates); return value; }
 export const httpsCallable = () => async params => ({data:await rpc('trial',params)});
 `;
