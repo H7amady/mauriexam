@@ -20,6 +20,8 @@ import { openAttemptSession } from './attempt-session.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
 import { categoryPoolsFromTrack } from './review-access.js';
 import { createTrackLanguageTargetResolver } from './track-language.js';
+import { functions } from './trial-functions.js';
+import { installCandidateSessionGuard, isDisplacementInProgress } from './session-guard.js';
 
 applyTranslations();
 
@@ -51,6 +53,10 @@ let submitting = false;
 let confirmingSubmit = false;
 let session;
 let ownerUid;
+const sessionGuard = installCandidateSessionGuard({
+  auth, functions,
+  beforeDisplacement: async () => { await session?.stopForDisplacement?.(); },
+});
 let trackDisplayName = '';
 // Set once by onConflict, to the conflict's own type ('local'/'remote') —
 // see exam.js's identical fix (operator report, 2026-09-16).
@@ -491,9 +497,10 @@ onAuthStateChanged(auth, (user) => {
   if (ownerUid && ownerUid !== user?.uid) { session?.stop(); clearInterval(timerInterval); questionsEl.replaceChildren(); submitBarEl.hidden = true; pickerEl.hidden = true; }
   ownerUid = user?.uid;
   if (!user) {
-    void attemptStorage.clear().catch(() => {});
+    if (!isDisplacementInProgress()) void attemptStorage.clear().catch(() => {});
     showError(t('common.signInFirst'));
     return;
   }
+  void sessionGuard.checkNow();
   begin(user);
 });

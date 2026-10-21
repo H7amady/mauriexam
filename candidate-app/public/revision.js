@@ -22,6 +22,8 @@ import { auth, db } from './firebase-config.js';
 import { validateRevisionSheet } from './revision-core.js';
 import { t, applyTranslations, initLangToggle } from './i18n.js';
 import { createTrackLanguageTargetResolver } from './track-language.js';
+import { functions } from './trial-functions.js';
+import { installCandidateSessionGuard } from './session-guard.js';
 
 applyTranslations();
 
@@ -29,6 +31,7 @@ const trackId = new URLSearchParams(location.search).get('track');
 initLangToggle(document.getElementById('revision-lang-toggle'), {
   resolveTarget: createTrackLanguageTargetResolver({ auth, db, trackId }),
 });
+const sessionGuard = installCandidateSessionGuard({ auth, functions });
 
 const loadErrorEl = document.getElementById('load-error');
 const offlineNoticeEl = document.getElementById('offline-notice');
@@ -286,5 +289,6 @@ onAuthStateChanged(auth, (user) => {
     showError(t('common.signInFirst'));
     return;
   }
+  void sessionGuard.checkNow();
   begin(user);
 });

@@ -1,6 +1,9 @@
 import { signOut } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 
+let displacementInProgress = false;
+export const isDisplacementInProgress = () => displacementInProgress;
+
 export function installCandidateSessionGuard({
   auth,
   functions,
@@ -25,7 +28,8 @@ export function installCandidateSessionGuard({
       if (token.claims?.admin === true || token.claims?.candidateSession !== true) return 'bypass';
       const response = await check();
       if (response?.data?.state !== 'displaced') return 'current';
-      stopped = true;
+      displacementInProgress = true;
+      stop();
       await beforeDisplacement();
       await signOutUser(auth);
       navigate('./index.html?session=displaced');

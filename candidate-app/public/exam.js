@@ -27,6 +27,8 @@ import { deadlineOf, correctForClockSkew, attemptStorage } from './attempt-stora
 import { openAttemptSession } from './attempt-session.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
 import { createTrackLanguageTargetResolver } from './track-language.js';
+import { functions } from './trial-functions.js';
+import { installCandidateSessionGuard, isDisplacementInProgress } from './session-guard.js';
 
 applyTranslations();
 
@@ -53,6 +55,10 @@ let submitting = false;
 let confirmingSubmit = false;
 let session;
 let ownerUid;
+const sessionGuard = installCandidateSessionGuard({
+  auth, functions,
+  beforeDisplacement: async () => { await session?.stopForDisplacement?.(); },
+});
 // Set once by onConflict, to the conflict's own type ('local'/'remote') —
 // used both as a flag and to tell the two types apart. Without this,
 // handleSubmit's own catch block piles a second, generic "اتصل بالإنترنت"
@@ -504,9 +510,10 @@ onAuthStateChanged(auth, (user) => {
   if (ownerUid && ownerUid !== user?.uid) { session?.stop(); clearInterval(timerInterval); questionsEl.replaceChildren(); submitBarEl.hidden = true; }
   ownerUid = user?.uid;
   if (!user) {
-    void attemptStorage.clear().catch(() => {});
+    if (!isDisplacementInProgress()) void attemptStorage.clear().catch(() => {});
     showError(t('common.signInFirst'));
     return;
   }
+  void sessionGuard.checkNow();
   begin(user);
 });

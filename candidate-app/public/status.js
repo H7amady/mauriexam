@@ -47,6 +47,7 @@ const signOutButton = document.getElementById('sign-out-button');
 const statusError = document.getElementById('status-error');
 const statusEmpty = document.getElementById('status-empty');
 const statusList = document.getElementById('status-list');
+let showDisplacementNotice = new URLSearchParams(location.search).get('session') === 'displaced';
 // A slow restore is not a sign-out. Keep public content readable while Auth
 // decides which account owns this browser; do not clear its offline outbox.
 loadingScreen.hidden = false;
@@ -875,6 +876,13 @@ async function refreshStatus(user) {
   if (!user) {
     signinSection.hidden = false;
     statusSection.hidden = true;
+    if (showDisplacementNotice) {
+      showSigninError(t('status.sessionDisplaced'));
+      showDisplacementNotice = false;
+      const clean = new URL(location.href);
+      clean.searchParams.delete('session');
+      history.replaceState(null, '', clean);
+    }
     if (unsubscribeActivations) {
       unsubscribeActivations();
       unsubscribeActivations = null;

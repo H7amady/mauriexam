@@ -149,3 +149,23 @@ test('transient pending completion retries are bounded and disposal cancels them
   await assert.rejects(() => c.sync()); c.stop();
   await new Promise(resolve => setTimeout(resolve, 25)); assert.equal(calls, 4);
 });
+
+test('confirmed device displacement preserves local work and permanently stops remote activity', async () => {
+  const original = data(); let commits = 0;
+  const saved = [];
+  const storage = {
+    save: async snapshot => { const next = { ...structuredClone(snapshot), revision: `r${saved.length + 1}` }; saved.push(next); return next; },
+  };
+  const c = createAttemptSync({
+    snapshot: snapshotOf('owner', 'id', original), storage, trusted: true, online: () => false,
+    commit: async () => { commits += 1; return original; },
+  });
+  await c.edit('q', ['d']);
+  await c.stopForDisplacement();
+  assert.deepEqual(c.snapshot.data.answers.q, ['d']);
+  assert.deepEqual(saved.at(-1).data.answers.q, ['d']);
+  await assert.rejects(() => c.edit('q', ['a']), /attempt-locked/);
+  await assert.rejects(() => c.submit(), /attempt-locked/);
+  await c.sync();
+  assert.equal(commits, 0);
+});

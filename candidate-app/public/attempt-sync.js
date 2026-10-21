@@ -118,6 +118,15 @@ export function createAttemptSync({ snapshot, storage, trusted = false, commit, 
       if (state.pending) await sync();
     },
     sync,
+    async stopForDisplacement() {
+      // Freeze first so no new edit/submit/retry can enter while the last
+      // already-serialized local write finishes. Never clear the snapshot:
+      // the replacement device may need the latest durable local state if
+      // this tab had not yet reached Firestore.
+      stopped = true;
+      cancelRetry();
+      await tail;
+    },
     stop() { stopped = true; cancelRetry(); },
   };
 }

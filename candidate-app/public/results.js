@@ -21,11 +21,14 @@ import { scoreAttempt, formatPoints } from './exam-score.js';
 import { attemptStorage, snapshotOf } from './attempt-storage.js';
 import { isTransientError } from './attempt-sync.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
+import { functions } from './trial-functions.js';
+import { installCandidateSessionGuard, isDisplacementInProgress } from './session-guard.js';
 
 applyTranslations();
 initLangToggle(document.getElementById('results-lang-toggle'));
 
 const attemptId = new URLSearchParams(location.search).get('attempt');
+const sessionGuard = installCandidateSessionGuard({ auth, functions });
 
 const trackNameEl = document.getElementById('track-name');
 const loadErrorEl = document.getElementById('load-error');
@@ -327,9 +330,10 @@ async function begin(user) {
 onAuthStateChanged(auth, (user) => {
   summaryEl.replaceChildren(); questionsEl.replaceChildren(); trackNameEl.textContent = '';
   if (!user) {
-    void attemptStorage.clear().catch(() => {});
+    if (!isDisplacementInProgress()) void attemptStorage.clear().catch(() => {});
     showError(t('common.signInFirst'));
     return;
   }
+  void sessionGuard.checkNow();
   begin(user);
 });

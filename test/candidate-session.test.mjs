@@ -20,6 +20,7 @@ import {
   ensureCurrentCandidateSession,
   getOrCreateInstallationId,
 } from '../candidate-app/public/candidate-session.js';
+import { installCandidateSessionGuard } from '../candidate-app/public/session-guard.js';
 
 describe('candidate session server domain', () => {
   it('normalizes only non-negative integer generations', () => {
@@ -276,5 +277,56 @@ describe('candidate session client boundary', () => {
     assert.equal(getOrCreateInstallationId({ storage, randomUUID: () => 'uuid-2' }), 'uuid-1');
     const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
     assert.equal(getOrCreateInstallationId({ storage: blocked, randomUUID: () => 'uuid-fallback' }), 'uuid-fallback');
+  });
+});
+
+describe('candidate session guard', () => {
+  it('checks at startup and confirmed displacement signs out and redirects', async () => {
+    const events = new Map();
+    const windowLike = {
+      addEventListener: (name, fn) => events.set(`w:${name}`, fn),
+      removeEventListener: name => events.delete(`w:${name}`),
+      setInterval: fn => { events.set('interval', fn); return 7; },
+      clearInterval: () => events.delete('interval'),
+    };
+    const documentLike = {
+      visibilityState: 'visible',
+      addEventListener: (name, fn) => events.set(`d:${name}`, fn),
+      removeEventListener: name => events.delete(`d:${name}`),
+    };
+    const order = [];
+    const user = { uid: 'candidate', isAnonymous: false, getIdTokenResult: async () => ({ claims: { candidateSession: true, sessionGeneration: 2 } }) };
+    const guard = installCandidateSessionGuard({
+      auth: { currentUser: user }, functions: {}, windowLike, documentLike,
+      callFunction: () => async () => ({ data: { state: 'displaced', generation: 3 } }),
+      beforeDisplacement: async () => order.push('preserve'),
+      signOutUser: async () => order.push('signout'),
+      navigate: url => order.push(url),
+    });
+    assert.equal(await guard.checkNow(), 'displaced');
+    assert.deepEqual(order, ['preserve', 'signout', './index.html?session=displaced']);
+    assert.equal(events.has('interval'), false);
+  });
+
+  it('keeps transient failures non-destructive and checks lifecycle signals', async () => {
+    const events = new Map(); let calls = 0; let signedOut = false;
+    const windowLike = {
+      addEventListener: (name, fn) => events.set(`w:${name}`, fn), removeEventListener() {},
+      setInterval: fn => { events.set('interval', fn); return 1; }, clearInterval() {},
+    };
+    const documentLike = {
+      visibilityState: 'visible', addEventListener: (name, fn) => events.set(`d:${name}`, fn), removeEventListener() {},
+    };
+    const guard = installCandidateSessionGuard({
+      auth: { currentUser: { uid: 'candidate', isAnonymous: false, getIdTokenResult: async () => ({ claims: { candidateSession: true, sessionGeneration: 1 } }) } },
+      functions: {}, windowLike, documentLike,
+      callFunction: () => async () => { calls += 1; throw Object.assign(new Error('offline'), { code: 'functions/unavailable' }); },
+      signOutUser: async () => { signedOut = true; }, navigate: () => assert.fail('must not navigate'),
+    });
+    await guard.checkNow();
+    for (const trigger of [events.get('w:online'), events.get('d:visibilitychange'), events.get('interval')]) {
+      trigger(); await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    assert.ok(calls >= 4); assert.equal(signedOut, false); guard.stop();
   });
 });
