@@ -64,6 +64,7 @@ void durableAuthStorage.then(available => {
 let unsubscribeActivations = null;
 let sessionSetup = null;
 let sessionSetupUid = null;
+let passwordSignInPending = false;
 const trackInfoCache = new Map();
 const revisionSheetCache = new Map();
 
@@ -122,11 +123,11 @@ function describeSigninError(error) {
   }
 }
 
-async function ensureUserSession(user) {
+async function ensureUserSession(user, forceClaim = false) {
   if (!user || user.isAnonymous) return;
   if (sessionSetup && sessionSetupUid === user.uid) return sessionSetup;
   sessionSetupUid = user.uid;
-  sessionSetup = ensureCurrentCandidateSession({ auth, functions });
+  sessionSetup = ensureCurrentCandidateSession({ auth, functions, forceClaim });
   try {
     await sessionSetup;
   } finally {
@@ -531,16 +532,18 @@ signinForm.addEventListener('submit', async (event) => {
   }
 
   signinSubmitButton.disabled = true;
+  passwordSignInPending = true;
   try {
     const aliasEmail = buildAliasEmail(phone);
     await auth.authStateReady();
     if (!await durableAuthStorage) await setPersistence(auth, inMemoryPersistence);
     const credential = await signInWithEmailAndPassword(auth, aliasEmail, password);
-    await ensureUserSession(credential.user);
+    await ensureUserSession(credential.user, true);
     passwordInput.value = '';
   } catch (error) {
     showSigninError(describeSigninError(error));
   } finally {
+    passwordSignInPending = false;
     signinSubmitButton.disabled = false;
   }
 });
@@ -904,7 +907,7 @@ async function refreshStatus(user) {
 }
 async function refreshStatusAfterSession(user) {
   try {
-    await ensureUserSession(user);
+    await ensureUserSession(user, passwordSignInPending);
     // Auth callbacks can finish out of order (for example, the initial null
     // callback may resolve after a password login). Never let an obsolete
     // callback render a newer account before its secure session is ready.

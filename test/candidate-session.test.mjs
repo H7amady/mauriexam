@@ -274,6 +274,39 @@ describe('candidate session client boundary', () => {
     );
   });
 
+  it('an explicit password login claims this device even when its token carries a stale session', async () => {
+    const calls = [];
+    const user = {
+      uid: 'candidate-1',
+      isAnonymous: false,
+      getIdTokenResult: async () => ({
+        claims: { candidateSession: true, sessionGeneration: 4 },
+      }),
+    };
+    const auth = { currentUser: user };
+    const state = await ensureCurrentCandidateSession({
+      auth,
+      functions: {},
+      forceClaim: true,
+      storage: { getItem: () => 'this-device', setItem: () => {} },
+      callFunction: (_functions, name) => async () => {
+        calls.push(name);
+        return { data: { customToken: 'fresh-session-token', generation: 6 } };
+      },
+      exchangeToken: async () => {
+        auth.currentUser = {
+          ...user,
+          getIdTokenResult: async () => ({
+            claims: { candidateSession: true, sessionGeneration: 6 },
+          }),
+        };
+      },
+    });
+
+    assert.equal(state, 'current');
+    assert.deepEqual(calls, ['claimCandidateSession']);
+  });
+
   it('upgrades a legacy persisted password session exactly once', async () => {
     let claimCalls = 0;
     const user = { uid: 'candidate-1', isAnonymous: false, getIdTokenResult: async () => ({ claims: {} }) };

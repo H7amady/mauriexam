@@ -58,6 +58,10 @@ export async function ensureCurrentCandidateSession(options) {
   if (user.isAnonymous) return 'anonymous';
   const token = await user.getIdTokenResult();
   if (token.claims?.admin === true) return 'admin';
+  if (options.forceClaim === true) {
+    await claimCurrentCandidateSession(options);
+    return 'current';
+  }
   if (token.claims?.candidateSession === true
     && Number.isInteger(token.claims?.sessionGeneration)) {
     const check = (options.callFunction ?? httpsCallable)(options.functions, 'checkCandidateSession');
