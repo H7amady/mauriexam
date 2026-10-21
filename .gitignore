@@ -1,5 +1,6 @@
 node_modules/
 .worktrees/
+.superpowers/
 .firebase/
 firebase-debug.log
 firestore-debug.log

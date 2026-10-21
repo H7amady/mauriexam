@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {
   buildCandidateTokenClaims,
   computeClaimWindow,
+  createCheckCandidateSession,
+  createClaimCandidateSession,
+  createResetCandidateSession,
   normalizeGeneration,
   sanitizeDeviceMetadata,
 } from '../functions/candidate-session.js';
@@ -60,6 +63,102 @@ describe('candidate session server domain', () => {
       count: 1,
       windowStartedAtMillis: start + 600_000,
     });
+  });
+});
+
+describe('candidate session trusted handlers', () => {
+  function profileHarness(initial = { sessionGeneration: 0 }) {
+    let profile = initial;
+    return {
+      get profile() { return profile; },
+      async transactProfile(uid, mutate) {
+        assert.equal(uid, 'candidate-1');
+        if (!profile) throw Object.assign(new Error('missing'), { code: 'not-found' });
+        const { patch, value } = mutate(profile);
+        profile = { ...profile, ...patch };
+        return value;
+      },
+      async loadProfile(uid) {
+        assert.equal(uid, 'candidate-1');
+        return profile;
+      },
+    };
+  }
+
+  it('atomically advances a candidate and issues matching custom claims', async () => {
+    const store = profileHarness({ sessionGeneration: 0, activeSessionClaimedAt: 100 });
+    const issued = [];
+    const handler = createClaimCandidateSession({
+      ...store,
+      nowMillis: () => 1_000,
+      serverTimestamp: () => 'SERVER_TIME',
+      createCustomToken: async (uid, claims) => {
+        issued.push({ uid, claims });
+        return 'custom-token-1';
+      },
+    });
+    const result = await handler({
+      auth: { uid: 'candidate-1', token: { firebase: { sign_in_provider: 'password' } } },
+      data: { deviceId: 'install-1', deviceLabel: 'Android · Chrome' },
+    });
+    assert.deepEqual(result, { customToken: 'custom-token-1', generation: 1 });
+    assert.deepEqual(issued, [{ uid: 'candidate-1', claims: { candidateSession: true, sessionGeneration: 1 } }]);
+    assert.equal(store.profile.sessionGeneration, 1);
+    assert.equal(store.profile.activeSessionDeviceId, 'install-1');
+    assert.equal(store.profile.previousSessionClaimedAt, 100);
+    assert.equal(store.profile.activeSessionClaimedAt, 'SERVER_TIME');
+    assert.equal(store.profile.sessionClaimCount, 1);
+  });
+
+  it('rejects anonymous, missing-profile, and rate-limited claims', async () => {
+    const normal = profileHarness({ sessionGeneration: 4 });
+    const handler = createClaimCandidateSession({ ...normal, nowMillis: () => 5_000, serverTimestamp: () => 5_000, createCustomToken: async () => 'unused' });
+    await assert.rejects(
+      handler({ auth: { uid: 'candidate-1', token: { firebase: { sign_in_provider: 'anonymous' } } }, data: { deviceId: 'x' } }),
+      (error) => error.code === 'permission-denied',
+    );
+
+    const missing = profileHarness(null);
+    const missingHandler = createClaimCandidateSession({ ...missing, nowMillis: () => 5_000, serverTimestamp: () => 5_000, createCustomToken: async () => 'unused' });
+    await assert.rejects(
+      missingHandler({ auth: { uid: 'candidate-1', token: {} }, data: { deviceId: 'x' } }),
+      (error) => error.code === 'not-found',
+    );
+
+    const limited = profileHarness({ sessionGeneration: 4, sessionClaimCount: 12, sessionClaimWindowStartedAtMillis: 1_000 });
+    const limitedHandler = createClaimCandidateSession({ ...limited, nowMillis: () => 2_000, serverTimestamp: () => 2_000, createCustomToken: async () => 'unused' });
+    await assert.rejects(
+      limitedHandler({ auth: { uid: 'candidate-1', token: {} }, data: { deviceId: 'x' } }),
+      (error) => error.code === 'resource-exhausted',
+    );
+    assert.equal(limited.profile.sessionGeneration, 4);
+  });
+
+  it('reports displacement only for a real generation mismatch', async () => {
+    const store = profileHarness({ sessionGeneration: 3 });
+    const handler = createCheckCandidateSession(store);
+    assert.deepEqual(await handler({ auth: { uid: 'candidate-1', token: { candidateSession: true, sessionGeneration: 3 } } }), { state: 'current', generation: 3 });
+    assert.deepEqual(await handler({ auth: { uid: 'candidate-1', token: { candidateSession: true, sessionGeneration: 2 } } }), { state: 'displaced', generation: 3 });
+    await assert.rejects(
+      handler({ auth: { uid: 'candidate-1', token: {} } }),
+      (error) => error.code === 'failed-precondition',
+    );
+  });
+
+  it('lets only an admin reset the session without changing product access', async () => {
+    const store = profileHarness({ sessionGeneration: 8, phone: '49020690', activeSessionDeviceId: 'old' });
+    const handler = createResetCandidateSession({ ...store, serverTimestamp: () => 'SERVER_TIME' });
+    await assert.rejects(
+      handler({ auth: { uid: 'candidate-1', token: {} }, data: { candidateUid: 'candidate-1' } }),
+      (error) => error.code === 'permission-denied',
+    );
+    assert.deepEqual(
+      await handler({ auth: { uid: 'admin-1', token: { admin: true } }, data: { candidateUid: 'candidate-1' } }),
+      { generation: 9 },
+    );
+    assert.equal(store.profile.phone, '49020690');
+    assert.equal(store.profile.activeSessionDeviceId, null);
+    assert.equal(store.profile.sessionGeneration, 9);
   });
 });
 

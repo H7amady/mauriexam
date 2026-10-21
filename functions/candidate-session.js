@@ -43,3 +43,106 @@ export function computeClaimWindow(window, nowMillis) {
   }
   return { allowed: true, count: count + 1, windowStartedAtMillis: started };
 }
+
+function sessionError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+function isAnonymousToken(token) {
+  return token?.firebase?.sign_in_provider === 'anonymous';
+}
+
+function timestampMillis(value) {
+  if (Number.isFinite(value)) return Number(value);
+  if (value instanceof Date) return value.getTime();
+  if (typeof value?.toMillis === 'function') return value.toMillis();
+  return NaN;
+}
+
+export function createClaimCandidateSession({
+  transactProfile,
+  createCustomToken,
+  nowMillis = Date.now,
+  serverTimestamp = () => new Date(),
+  makeError = sessionError,
+}) {
+  return async function claimCandidateSession(request = {}) {
+    const uid = request.auth?.uid;
+    const token = request.auth?.token ?? {};
+    if (!uid || isAnonymousToken(token) || token.admin === true) {
+      throw makeError('permission-denied', 'candidate-session-required');
+    }
+    let metadata;
+    try {
+      metadata = sanitizeDeviceMetadata(request.data);
+    } catch {
+      throw makeError('invalid-argument', 'invalid-device-metadata');
+    }
+    const now = nowMillis();
+    const claim = await transactProfile(uid, (profile) => {
+      const window = computeClaimWindow({
+        count: profile.sessionClaimCount,
+        windowStartedAtMillis: timestampMillis(profile.sessionClaimWindowStartedAtMillis),
+      }, now);
+      if (!window.allowed) throw makeError('resource-exhausted', 'session-claim-rate-limited');
+      const generation = normalizeGeneration(profile.sessionGeneration) + 1;
+      return {
+        patch: {
+          sessionGeneration: generation,
+          previousSessionClaimedAt: profile.activeSessionClaimedAt ?? null,
+          activeSessionClaimedAt: serverTimestamp(),
+          activeSessionDeviceId: metadata.deviceId,
+          activeSessionDeviceLabel: metadata.deviceLabel,
+          sessionClaimCount: window.count,
+          sessionClaimWindowStartedAtMillis: window.windowStartedAtMillis,
+        },
+        value: { generation },
+      };
+    });
+    const customToken = await createCustomToken(uid, buildCandidateTokenClaims(claim.generation));
+    return { customToken, generation: claim.generation };
+  };
+}
+
+export function createCheckCandidateSession({ loadProfile, makeError = sessionError }) {
+  return async function checkCandidateSession(request = {}) {
+    const uid = request.auth?.uid;
+    const token = request.auth?.token ?? {};
+    if (!uid || isAnonymousToken(token)) throw makeError('permission-denied', 'candidate-session-required');
+    if (token.candidateSession !== true || !Number.isInteger(token.sessionGeneration)) {
+      throw makeError('failed-precondition', 'candidate-session-not-established');
+    }
+    const profile = await loadProfile(uid);
+    if (!profile) throw makeError('not-found', 'candidate-profile-not-found');
+    const generation = normalizeGeneration(profile.sessionGeneration);
+    return {
+      state: generation === token.sessionGeneration ? 'current' : 'displaced',
+      generation,
+    };
+  };
+}
+
+export function createResetCandidateSession({
+  transactProfile,
+  serverTimestamp = () => new Date(),
+  makeError = sessionError,
+}) {
+  return async function resetCandidateSession(request = {}) {
+    if (request.auth?.token?.admin !== true) throw makeError('permission-denied', 'admin-required');
+    const candidateUid = String(request.data?.candidateUid ?? '').trim();
+    if (!candidateUid) throw makeError('invalid-argument', 'candidate-uid-required');
+    return transactProfile(candidateUid, (profile) => {
+      const generation = normalizeGeneration(profile.sessionGeneration) + 1;
+      return {
+        patch: {
+          sessionGeneration: generation,
+          previousSessionClaimedAt: profile.activeSessionClaimedAt ?? null,
+          activeSessionClaimedAt: serverTimestamp(),
+          activeSessionDeviceId: null,
+          activeSessionDeviceLabel: null,
+        },
+        value: { generation },
+      };
+    });
+  };
+}

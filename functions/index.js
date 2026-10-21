@@ -21,6 +21,11 @@ import { getAuth } from 'firebase-admin/auth';
 import { randomInt } from 'node:crypto';
 import { drawQuestions, DrawError } from './exam-draw.js';
 import { provisionCandidateAccount } from './candidate-provisioning.js';
+import {
+  createCheckCandidateSession,
+  createClaimCandidateSession,
+  createResetCandidateSession,
+} from './candidate-session.js';
 
 initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'mauriexam' });
 
@@ -44,6 +49,40 @@ const TRIAL_TIME_LIMIT_MINUTES = 3;
 const MIN_TRIAL_QUESTION_COUNT = 60;
 
 const ALIAS_DOMAIN = 'candidates.mauriexam.internal';
+
+function candidateSessionDependencies() {
+  const db = getFirestore();
+  const auth = getAuth();
+  return {
+    makeError: (code, message) => new HttpsError(code, message),
+    serverTimestamp: () => FieldValue.serverTimestamp(),
+    createCustomToken: (uid, claims) => auth.createCustomToken(uid, claims),
+    loadProfile: async (uid) => {
+      const snapshot = await db.collection('candidates').doc(uid).get();
+      return snapshot.exists ? snapshot.data() : null;
+    },
+    transactProfile: async (uid, mutate) => db.runTransaction(async (transaction) => {
+      const reference = db.collection('candidates').doc(uid);
+      const snapshot = await transaction.get(reference);
+      if (!snapshot.exists) throw new HttpsError('not-found', 'candidate-profile-not-found');
+      const result = mutate(snapshot.data());
+      transaction.update(reference, result.patch);
+      return result.value;
+    }),
+  };
+}
+
+export const claimCandidateSession = onCall((request) => (
+  createClaimCandidateSession(candidateSessionDependencies())(request)
+));
+
+export const checkCandidateSession = onCall((request) => (
+  createCheckCandidateSession(candidateSessionDependencies())(request)
+));
+
+export const resetCandidateSession = onCall((request) => (
+  createResetCandidateSession(candidateSessionDependencies())(request)
+));
 
 export const createCandidate = onCall(async (request) => {
   if (!request.auth?.token?.admin) throw new HttpsError('permission-denied', 'هذه العملية متاحة للإدارة فقط.');
