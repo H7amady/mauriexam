@@ -15,6 +15,11 @@ import {
   describeDeviceLabel,
   tokenSessionState,
 } from '../candidate-app/public/candidate-session-core.js';
+import {
+  claimCurrentCandidateSession,
+  ensureCurrentCandidateSession,
+  getOrCreateInstallationId,
+} from '../candidate-app/public/candidate-session.js';
 
 describe('candidate session server domain', () => {
   it('normalizes only non-negative integer generations', () => {
@@ -134,6 +139,20 @@ describe('candidate session trusted handlers', () => {
     assert.equal(limited.profile.sessionGeneration, 4);
   });
 
+  it('reissues the current generation to the same installation without advancing it', async () => {
+    const store = profileHarness({ sessionGeneration: 6, activeSessionDeviceId: 'same-device', sessionClaimCount: 4 });
+    const handler = createClaimCandidateSession({
+      ...store,
+      nowMillis: () => 5_000,
+      serverTimestamp: () => 5_000,
+      createCustomToken: async (_uid, claims) => JSON.stringify(claims),
+    });
+    const result = await handler({ auth: { uid: 'candidate-1', token: {} }, data: { deviceId: 'same-device', deviceLabel: 'Android · Chrome' } });
+    assert.equal(result.generation, 6);
+    assert.equal(store.profile.sessionGeneration, 6);
+    assert.equal(store.profile.sessionClaimCount, 4);
+  });
+
   it('reports displacement only for a real generation mismatch', async () => {
     const store = profileHarness({ sessionGeneration: 3 });
     const handler = createCheckCandidateSession(store);
@@ -184,5 +203,78 @@ describe('candidate session client domain', () => {
     assert.equal(classifySessionFailure({ error: { code: 'firestore/permission-denied' }, checkResult: null }), 'other');
     assert.equal(classifySessionFailure({ error: { code: 'functions/unavailable' }, checkResult: null }), 'retryable');
     assert.equal(classifySessionFailure({ error: new TypeError('Failed to fetch'), checkResult: null }), 'retryable');
+  });
+});
+
+describe('candidate session client boundary', () => {
+  it('claims after password authentication and exchanges the returned token once', async () => {
+    const calls = [];
+    const user = { uid: 'candidate-1', isAnonymous: false, getIdTokenResult: async () => ({ claims: {} }) };
+    const auth = { currentUser: user };
+    const result = await claimCurrentCandidateSession({
+      auth,
+      functions: {},
+      storage: { getItem: () => 'installation-1', setItem: () => {} },
+      navigatorLike: { userAgent: 'Android Chrome/140', platform: 'Linux' },
+      callFunction: () => async (data) => {
+        calls.push(data);
+        return { data: { customToken: 'custom-1', generation: 1 } };
+      },
+      exchangeToken: async (receivedAuth, token) => {
+        assert.equal(receivedAuth, auth);
+        assert.equal(token, 'custom-1');
+        auth.currentUser = { ...user, getIdTokenResult: async () => ({ claims: { candidateSession: true, sessionGeneration: 1 } }) };
+      },
+    });
+    assert.equal(result.uid, 'candidate-1');
+    assert.deepEqual(calls, [{ deviceId: 'installation-1', deviceLabel: 'Android · Chrome' }]);
+  });
+
+  it('reuses persisted candidate, anonymous, and admin sessions without claiming', async () => {
+    for (const fixture of [
+      { user: { uid: 'candidate-1', isAnonymous: false }, claims: { candidateSession: true, sessionGeneration: 4 }, expected: 'current' },
+      { user: { uid: 'anonymous', isAnonymous: true }, claims: {}, expected: 'anonymous' },
+      { user: { uid: 'admin', isAnonymous: false }, claims: { admin: true }, expected: 'admin' },
+    ]) {
+      let claims = 0;
+      fixture.user.getIdTokenResult = async () => ({ claims: fixture.claims });
+      const state = await ensureCurrentCandidateSession({
+        auth: { currentUser: fixture.user },
+        functions: {},
+        callFunction: () => async () => { claims += 1; },
+      });
+      assert.equal(state, fixture.expected);
+      assert.equal(claims, 0);
+    }
+  });
+
+  it('upgrades a legacy persisted password session exactly once', async () => {
+    let claimCalls = 0;
+    const user = { uid: 'candidate-1', isAnonymous: false, getIdTokenResult: async () => ({ claims: {} }) };
+    const auth = { currentUser: user };
+    const state = await ensureCurrentCandidateSession({
+      auth,
+      functions: {},
+      storage: { getItem: () => 'install-legacy', setItem: () => {} },
+      navigatorLike: { userAgent: 'Safari/604.1', platform: 'iPhone' },
+      callFunction: () => async () => {
+        claimCalls += 1;
+        return { data: { customToken: 'custom-legacy', generation: 5 } };
+      },
+      exchangeToken: async () => {
+        auth.currentUser = { ...user, getIdTokenResult: async () => ({ claims: { candidateSession: true, sessionGeneration: 5 } }) };
+      },
+    });
+    assert.equal(state, 'current');
+    assert.equal(claimCalls, 1);
+  });
+
+  it('creates a stable installation id and survives blocked storage', () => {
+    const values = new Map();
+    const storage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) };
+    assert.equal(getOrCreateInstallationId({ storage, randomUUID: () => 'uuid-1' }), 'uuid-1');
+    assert.equal(getOrCreateInstallationId({ storage, randomUUID: () => 'uuid-2' }), 'uuid-1');
+    const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+    assert.equal(getOrCreateInstallationId({ storage: blocked, randomUUID: () => 'uuid-fallback' }), 'uuid-fallback');
   });
 });

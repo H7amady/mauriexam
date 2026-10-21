@@ -12,6 +12,7 @@
 export const DEFAULT_LANG = 'ar';
 
 export const translations = {
+  'common.retry': { ar: 'إعادة المحاولة', fr: 'Réessayer' },
   // -- common (reused across multiple pages) ------------------------------
   'common.signIn': { ar: 'تسجيل الدخول', fr: 'Connexion' },
   'common.signOut': { ar: 'تسجيل الخروج', fr: 'Déconnexion' },
@@ -68,6 +69,8 @@ export const translations = {
   'status.signinError.badCredentials': { ar: 'رقم الهاتف أو كلمة المرور غير صحيحة.', fr: 'Numéro de téléphone ou mot de passe incorrect.' },
   'status.signinError.invalidPhone': { ar: 'الرجاء إدخال رقم هاتف صالح.', fr: 'Veuillez saisir un numéro de téléphone valide.' },
   'status.signinError.generic': { ar: 'تعذر تسجيل الدخول. الرجاء المحاولة مرة أخرى.', fr: 'Connexion impossible. Veuillez réessayer.' },
+  'status.sessionSetupError': { ar: 'تعذر تأمين جلسة الحساب. تحقق من الاتصال ثم أعد المحاولة.', fr: 'Impossible de sécuriser la session du compte. Vérifiez la connexion puis réessayez.' },
+  'status.sessionDisplaced': { ar: 'تم فتح الحساب على جهاز آخر. يمكنك تسجيل الدخول مجددًا هنا لنقل الحساب إلى هذا الجهاز.', fr: 'Le compte a été ouvert sur un autre appareil. Reconnectez-vous ici pour le transférer sur cet appareil.' },
   'status.chaptersHeading': { ar: 'محاور الامتحان', fr: "Chapitres de l'examen" },
   'status.historyHeading': { ar: 'المحاولات السابقة', fr: 'Tentatives précédentes' },
   'status.inProgressDetail': { ar: 'لديك امتحان جارٍ لم تُكمله بعد لهذا المسار.', fr: 'Vous avez un examen en cours non terminé pour cette filière.' },

@@ -11,7 +11,7 @@
 // used to create the account, is the Candidate's one and only entry point
 // into the product.
 
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { inMemoryPersistence, onAuthStateChanged, setPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { onSnapshot, collection, doc, getDoc, getDocs, query, where, setDoc, increment } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { buildAliasEmail } from './alias.js';
@@ -22,6 +22,8 @@ import { attemptStorage } from './attempt-storage.js';
 import { canRememberLogin } from './auth-storage.js';
 import { getTrackExperience } from './track-experience.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle, getLang } from './i18n.js';
+import { functions } from './trial-functions.js';
+import { ensureCurrentCandidateSession } from './candidate-session.js';
 
 applyTranslations();
 initLangToggle(document.getElementById('signin-lang-toggle'));
@@ -33,6 +35,11 @@ const signinError = document.getElementById('signin-error');
 const phoneInput = document.getElementById('signin-phone');
 const passwordInput = document.getElementById('signin-password');
 const signinSubmitButton = signinForm.querySelector('button[type="submit"]');
+const sessionRetryButton = document.createElement('button');
+sessionRetryButton.type = 'button';
+sessionRetryButton.textContent = t('common.retry');
+sessionRetryButton.hidden = true;
+signinError.after(sessionRetryButton);
 
 const loadingScreen = document.getElementById('loading-screen');
 const statusSection = document.getElementById('status-section');
@@ -44,11 +51,13 @@ const statusList = document.getElementById('status-list');
 // decides which account owns this browser; do not clear its offline outbox.
 loadingScreen.hidden = false;
 signinSection.hidden = true;
-const persistenceNotice = document.createElement('p');
+const persistenceNotice = document.getElementById('persistence-notice') ?? document.createElement('p');
+persistenceNotice.id = 'persistence-notice';
 persistenceNotice.setAttribute('role', 'status');
 persistenceNotice.hidden = true;
-signinSection.before(persistenceNotice);
-void canRememberLogin().then(available => {
+if (!persistenceNotice.isConnected) signinSection.before(persistenceNotice);
+const durableAuthStorage = canRememberLogin();
+void durableAuthStorage.then(available => {
   if (!available) {
     persistenceNotice.textContent = t('status.persistenceNotice');
     persistenceNotice.hidden = false;
@@ -56,6 +65,8 @@ void canRememberLogin().then(available => {
 });
 
 let unsubscribeActivations = null;
+let sessionSetup = null;
+let sessionSetupUid = null;
 const trackInfoCache = new Map();
 const revisionSheetCache = new Map();
 
@@ -111,6 +122,21 @@ function describeSigninError(error) {
         return t('status.signinError.invalidPhone');
       }
       return t('status.signinError.generic');
+  }
+}
+
+async function ensureUserSession(user) {
+  if (!user || user.isAnonymous) return;
+  if (sessionSetup && sessionSetupUid === user.uid) return sessionSetup;
+  sessionSetupUid = user.uid;
+  sessionSetup = ensureCurrentCandidateSession({ auth, functions });
+  try {
+    await sessionSetup;
+  } finally {
+    if (sessionSetupUid === user.uid) {
+      sessionSetup = null;
+      sessionSetupUid = null;
+    }
   }
 }
 
@@ -511,7 +537,9 @@ signinForm.addEventListener('submit', async (event) => {
   try {
     const aliasEmail = buildAliasEmail(phone);
     await auth.authStateReady();
-    await signInWithEmailAndPassword(auth, aliasEmail, password);
+    if (!await durableAuthStorage) await setPersistence(auth, inMemoryPersistence);
+    const credential = await signInWithEmailAndPassword(auth, aliasEmail, password);
+    await ensureUserSession(credential.user);
     passwordInput.value = '';
   } catch (error) {
     showSigninError(describeSigninError(error));
@@ -870,8 +898,32 @@ async function refreshStatus(user) {
   }
   watchActivations(user.uid);
 }
-onAuthStateChanged(auth, refreshStatus);
+async function refreshStatusAfterSession(user) {
+  try {
+    await ensureUserSession(user);
+    // Auth callbacks can finish out of order (for example, the initial null
+    // callback may resolve after a password login). Never let an obsolete
+    // callback render a newer account before its secure session is ready.
+    if ((auth.currentUser?.uid ?? null) !== (user?.uid ?? null)) return;
+    sessionRetryButton.hidden = true;
+    await refreshStatus(auth.currentUser);
+  } catch (error) {
+    loadingScreen.hidden = true;
+    signinSection.hidden = false;
+    statusSection.hidden = true;
+    phoneInput.disabled = false;
+    passwordInput.disabled = false;
+    signinSubmitButton.disabled = false;
+    showSigninError(t('status.sessionSetupError'));
+    sessionRetryButton.hidden = false;
+  }
+}
+sessionRetryButton.addEventListener('click', () => {
+  sessionRetryButton.disabled = true;
+  void refreshStatusAfterSession(auth.currentUser).finally(() => { sessionRetryButton.disabled = false; });
+});
+onAuthStateChanged(auth, user => { void refreshStatusAfterSession(user); });
 window.addEventListener('online', () => {
-  void refreshStatus(auth.currentUser);
+  void refreshStatusAfterSession(auth.currentUser);
   void populateTrialPicker();
 });

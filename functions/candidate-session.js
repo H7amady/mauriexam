@@ -80,12 +80,19 @@ export function createClaimCandidateSession({
     }
     const now = nowMillis();
     const claim = await transactProfile(uid, (profile) => {
+      const currentGeneration = normalizeGeneration(profile.sessionGeneration);
+      if (currentGeneration > 0 && profile.activeSessionDeviceId === metadata.deviceId) {
+        return {
+          patch: { activeSessionDeviceLabel: metadata.deviceLabel },
+          value: { generation: currentGeneration },
+        };
+      }
       const window = computeClaimWindow({
         count: profile.sessionClaimCount,
         windowStartedAtMillis: timestampMillis(profile.sessionClaimWindowStartedAtMillis),
       }, now);
       if (!window.allowed) throw makeError('resource-exhausted', 'session-claim-rate-limited');
-      const generation = normalizeGeneration(profile.sessionGeneration) + 1;
+      const generation = currentGeneration + 1;
       return {
         patch: {
           sessionGeneration: generation,

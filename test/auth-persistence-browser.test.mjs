@@ -7,15 +7,17 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 import { buildAliasEmail } from '../candidate-app/public/alias.js';
 
 test('real Firebase SDK restores same browser profile, respects logout and warns on storage denial', {timeout:240000}, async t => {
   process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
   assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST,/^(127\.0\.0\.1|localhost):\d+$/);
   const admin=initializeApp({projectId:'demo-mauriexam'},`auth-persistence-${Date.now()}`);
-  const adminAuth=getAuth(admin), phone='43049876', password='Test-only-password-987!';
+  const adminAuth=getAuth(admin), adminDb=getFirestore(admin), phone='43049876', password='Test-only-password-987!';
   const email=buildAliasEmail(phone);
   const account=await adminAuth.createUser({email,password});
+  await adminDb.collection('candidates').doc(account.uid).set({phone,sessionGeneration:0});
   let playwright;try{playwright=await import('playwright');}catch{playwright=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || 'C:/Users/medva/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'));}
   const server=createServer(async(req,res)=>{
     const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
@@ -45,9 +47,11 @@ test('real Firebase SDK restores same browser profile, respects logout and warns
   await page.locator('#signin-form button[type=submit]').click();
   await page.waitForFunction(async()=>{const {auth}=await import('./firebase-config.js');return !!auth.currentUser&&!auth.currentUser.isAnonymous;});
   assert.equal(await uid(page),account.uid);await page.locator('#status-section').waitFor({state:'visible'});
+  assert.deepEqual(await page.evaluate(async()=>{const {auth}=await import('./firebase-config.js');const token=await auth.currentUser.getIdTokenResult();return {candidateSession:token.claims.candidateSession,generation:token.claims.sessionGeneration};}),{candidateSession:true,generation:1});
   assert.equal(await page.locator('#signin-password').inputValue(),'');
   await browser.close();browser=null;
   page=await launch();assert.equal(await uid(page),account.uid);await page.locator('#status-section').waitFor({state:'visible'});
+  assert.equal((await adminDb.collection('candidates').doc(account.uid).get()).data().sessionGeneration,1);
   assert.equal(await page.locator('#signin-password').inputValue(),'');
   await page.locator('#sign-out-button').click();await page.locator('#signin-section').waitFor({state:'visible'});
   await browser.close();browser=null;
@@ -62,9 +66,14 @@ test('real Firebase SDK restores same browser profile, respects logout and warns
   browser=await playwright.chromium.launchPersistentContext(await mkdtemp(join(tmpdir(),'mauriexam-auth-blocked-')),{channel:process.env.OFFLINE_BROWSER_CHANNEL||'msedge',headless:true,ignoreHTTPSErrors:true,args:['--ignore-certificate-errors']});
   await browser.addInitScript(()=>{for(const name of ['localStorage','sessionStorage','indexedDB'])Object.defineProperty(window,name,{configurable:true,get(){throw new DOMException('Storage denied','SecurityError');}});});
   page=browser.pages()[0];await page.goto(origin);
-  await page.getByText('تعذر التحقق من توفر تخزين دائم', {exact:false}).waitFor({state:'visible'});
+  await page.getByText('قد تحتاج لتسجيل الدخول من جديد', {exact:false}).first().waitFor({state:'visible'});
   await page.locator('#signin-phone').fill(phone);await page.locator('#signin-password').fill(password);await page.locator('#signin-form button[type=submit]').click();
-  await page.locator('#status-section').waitFor({state:'visible'});assert.equal(await uid(page),account.uid);
+  try { await page.locator('#status-section').waitFor({state:'visible',timeout:15000}); }
+  catch {
+    const state=await page.evaluate(()=>({error:document.querySelector('#signin-error')?.textContent,auth:document.querySelector('#signin-section')?.hidden,status:document.querySelector('#status-section')?.hidden}));
+    throw new Error(`blocked-storage login state: ${JSON.stringify(state)}`);
+  }
+  assert.equal(await uid(page),account.uid);
   await browser.close();browser=null;
   browser=await playwright.chromium.launch({channel:process.env.OFFLINE_BROWSER_CHANNEL||'msedge',headless:true});
   const noJS=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});page=await noJS.newPage();await page.goto(origin);
@@ -76,7 +85,10 @@ test('real Firebase SDK restores same browser profile, respects logout and warns
   const slow = await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,serviceWorkers:'block'});
   await slow.route('**/status.js', async route => {
     const response = await route.fetch();
-    const body = (await response.text()).replace('onAuthStateChanged(auth, refreshStatus);', 'onAuthStateChanged(auth, user => setTimeout(() => refreshStatus(user), 8500));');
+    const body = (await response.text()).replace(
+      'onAuthStateChanged(auth, user => { void refreshStatusAfterSession(user); });',
+      'onAuthStateChanged(auth, user => setTimeout(() => { void refreshStatusAfterSession(user); }, 8500));',
+    );
     await route.fulfill({response,body});
   });
   const slowPage = await slow.newPage(); await slowPage.goto(origin);
