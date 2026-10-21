@@ -59,7 +59,13 @@ export async function ensureCurrentCandidateSession(options) {
   const token = await user.getIdTokenResult();
   if (token.claims?.admin === true) return 'admin';
   if (token.claims?.candidateSession === true
-    && Number.isInteger(token.claims?.sessionGeneration)) return 'current';
+    && Number.isInteger(token.claims?.sessionGeneration)) {
+    const check = (options.callFunction ?? httpsCallable)(options.functions, 'checkCandidateSession');
+    const response = await check();
+    if (response?.data?.state === 'current') return 'current';
+    if (response?.data?.state === 'displaced') throw new Error('candidate-session-displaced');
+    throw new Error('candidate-session-check-invalid');
+  }
   await claimCurrentCandidateSession(options);
   return 'current';
 }

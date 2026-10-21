@@ -233,20 +233,45 @@ describe('candidate session client boundary', () => {
 
   it('reuses persisted candidate, anonymous, and admin sessions without claiming', async () => {
     for (const fixture of [
-      { user: { uid: 'candidate-1', isAnonymous: false }, claims: { candidateSession: true, sessionGeneration: 4 }, expected: 'current' },
-      { user: { uid: 'anonymous', isAnonymous: true }, claims: {}, expected: 'anonymous' },
-      { user: { uid: 'admin', isAnonymous: false }, claims: { admin: true }, expected: 'admin' },
+      { user: { uid: 'candidate-1', isAnonymous: false }, claims: { candidateSession: true, sessionGeneration: 4 }, expected: 'current', checks: 1 },
+      { user: { uid: 'anonymous', isAnonymous: true }, claims: {}, expected: 'anonymous', checks: 0 },
+      { user: { uid: 'admin', isAnonymous: false }, claims: { admin: true }, expected: 'admin', checks: 0 },
     ]) {
-      let claims = 0;
+      const calls = [];
       fixture.user.getIdTokenResult = async () => ({ claims: fixture.claims });
       const state = await ensureCurrentCandidateSession({
         auth: { currentUser: fixture.user },
         functions: {},
-        callFunction: () => async () => { claims += 1; },
+        callFunction: (_functions, name) => async () => {
+          calls.push(name);
+          return { data: { state: 'current', generation: 4 } };
+        },
       });
       assert.equal(state, fixture.expected);
-      assert.equal(claims, 0);
+      assert.equal(calls.filter(name => name === 'claimCandidateSession').length, 0);
+      assert.equal(calls.filter(name => name === 'checkCandidateSession').length, fixture.checks);
     }
+  });
+
+  it('rejects a persisted candidate whose claimed generation was displaced on another device', async () => {
+    const user = {
+      uid: 'candidate-1',
+      isAnonymous: false,
+      getIdTokenResult: async () => ({
+        claims: { candidateSession: true, sessionGeneration: 4 },
+      }),
+    };
+    await assert.rejects(
+      ensureCurrentCandidateSession({
+        auth: { currentUser: user },
+        functions: {},
+        callFunction: (_functions, name) => {
+          assert.equal(name, 'checkCandidateSession');
+          return async () => ({ data: { state: 'displaced', generation: 5 } });
+        },
+      }),
+      /candidate-session-displaced/,
+    );
   });
 
   it('upgrades a legacy persisted password session exactly once', async () => {

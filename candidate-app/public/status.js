@@ -916,6 +916,11 @@ async function refreshStatusAfterSession(user) {
     sessionRetryButton.hidden = true;
     await refreshStatus(auth.currentUser);
   } catch (error) {
+    if (error?.message === 'candidate-session-displaced') {
+      await signOut(auth).catch(() => {});
+      location.href = './index.html?session=displaced';
+      return;
+    }
     loadingScreen.hidden = true;
     signinSection.hidden = false;
     statusSection.hidden = true;
