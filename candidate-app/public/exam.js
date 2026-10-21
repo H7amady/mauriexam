@@ -54,6 +54,7 @@ let currentAttemptId = null;
 let submitting = false;
 let confirmingSubmit = false;
 let session;
+let beginGeneration = 0;
 let ownerUid;
 const sessionGuard = installCandidateSessionGuard({
   auth, functions,
@@ -391,6 +392,7 @@ async function loadTrackName(id) {
 }
 
 async function begin(user) {
+  const generation = ++beginGeneration;
   if (!trackId) {
     showError(t('common.trackNotSpecified'));
     return;
@@ -427,7 +429,8 @@ async function begin(user) {
     // previously-saved `answers` reappear unchanged on reload — this never
     // performs a fresh draw or creates a second attempts/{id} document for
     // an already-in-progress Candidate+Track pair.
-    session = await openAttemptSession({ user, db, trackId,
+    let openedSession;
+    openedSession = await openAttemptSession({ user, db, trackId,
       isCurrentUser: () => auth.currentUser?.uid === user.uid,
       start: () => startOrResumeAttempt({ user, db, trackId }),
       // `session.stop()` before navigating away in both branches below:
@@ -437,12 +440,21 @@ async function begin(user) {
       // fire the browser's native "leave this page?" prompt right as the
       // candidate finishes — confusing for someone who just successfully
       // submitted and has nothing left to lose (operator report, 2026-09-15).
-      onCompleted: s => { if (auth.currentUser?.uid === user.uid) { session.stop(); location.href = `./results.html?attempt=${encodeURIComponent(s.attemptId)}`; } },
+      onCompleted: s => { if (auth.currentUser?.uid === user.uid && generation === beginGeneration) { openedSession?.stop(); location.href = `./results.html?attempt=${encodeURIComponent(s.attemptId)}`; } },
       onReconciled: reconcileAnswers,
       // Hides the submit bar only for 'local' — a real dead end there (see
       // handleSubmit's catch block); 'remote' leaves it visible since
       // pressing it is the one thing that still works.
       onConflict: (message, type) => { hasConflict = type; lockQuestions(); showError(message); if (type === 'local') submitBarEl.hidden = true; } });
+    if (generation !== beginGeneration || auth.currentUser?.uid !== user.uid) {
+      openedSession.stop();
+      return;
+    }
+    const previousPageSession = window.__mauriExamAttemptSession;
+    if (previousPageSession && previousPageSession !== openedSession) previousPageSession.stop();
+    session?.stop();
+    session = openedSession;
+    window.__mauriExamAttemptSession = openedSession;
     if (auth.currentUser?.uid !== user.uid) { session.stop(); return; }
     const { attemptId, data } = session.snapshot;
 

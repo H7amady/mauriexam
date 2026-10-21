@@ -18,7 +18,8 @@ const auth = { currentUser: inflateUser(JSON.parse(localStorage.getItem('fixture
 function setUser(user) { auth.currentUser = inflateUser(user); localStorage.setItem('fixture-user', JSON.stringify(user)); for(const fn of listeners) fn(auth.currentUser); }
 window.addEventListener('storage', e => { if(e.key === 'fixture-user') { auth.currentUser = inflateUser(JSON.parse(e.newValue)); for(const fn of listeners) fn(auth.currentUser); } });
 async function rpc(op, payload) {
-  const response = await fetch('/fixture-rpc', { method:'POST', body:JSON.stringify({op,payload,uid:auth.currentUser?.uid}) });
+  const persistedUser = JSON.parse(localStorage.getItem('fixture-user') || 'null');
+  const response = await fetch('/fixture-rpc', { method:'POST', body:JSON.stringify({op,payload,uid:persistedUser?.uid}) });
   const result = await response.json(); if(!response.ok) throw Object.assign(new Error(result.code), {code:result.code}); return result;
 }
 export const initializeApp = () => ({}), getAuth = () => auth, getFirestore = () => ({}), getFunctions = () => ({});
@@ -27,6 +28,9 @@ export function onAuthStateChanged(_, fn) { listeners.add(fn); queueMicrotask(()
 export async function signOut() { setUser(null); }
 export async function signInAnonymously() { setUser({uid:'anonymous',isAnonymous:true}); }
 export async function signInWithEmailAndPassword() { setUser({uid:'owner',isAnonymous:false}); }
+export async function signInWithCustomToken() { return {user:auth.currentUser}; }
+export const inMemoryPersistence = {};
+export async function setPersistence() {}
 export const doc = (_, ...parts) => ({path:parts.join('/')}), collection = doc;
 export const where = (...args) => args, orderBy = (...args) => args, query = (ref,...filters) => ({...ref,filters});
 function snapshot(path, value) {
@@ -42,7 +46,11 @@ export async function updateDoc(ref, data) { await rpc('write',[{path:ref.path,d
 export async function setDoc(ref, data) { await rpc('write',[{path:ref.path,data}]); }
 export const increment = value => ({increment:value});
 export async function runTransaction(_, fn) { const updates=[]; const value=await fn({get:getDoc,update:(ref,data)=>updates.push({path:ref.path,data}),set:(ref,data)=>updates.push({path:ref.path,data})}); if(updates.length) await rpc('write',updates); return value; }
-export const httpsCallable = () => async params => ({data:await rpc('trial',params)});
+export const httpsCallable = (_, name) => async params => {
+  if(name === 'checkCandidateSession') return {data:{state:'current'}};
+  if(name === 'claimCandidateSession') return {data:{customToken:'fixture-token',generation:1}};
+  return {data:await rpc('trial',params)};
+};
 `;
 
 test('actual exam and trial pages reconnect, confirm results and retain trial auth until expiry sync', { timeout: 180000 }, async t => {
@@ -102,9 +110,22 @@ test('actual exam and trial pages reconnect, confirm results and retain trial au
   const browser=await playwright.chromium.launch({channel:process.env.OFFLINE_BROWSER_CHANNEL || 'msedge',headless:true,args:['--ignore-certificate-errors']});
   t.after(async()=>{releaseGate?.();await browser.close();await new Promise(resolve=>server.close(resolve));});
   const context=await browser.newContext({ignoreHTTPSErrors:true});
+  await context.addInitScript(() => {
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    window.__beforeUnloadListeners = new Set();
+    window.addEventListener = (type, listener, options) => {
+      if (type === 'beforeunload') window.__beforeUnloadListeners.add(listener);
+      return add(type, listener, options);
+    };
+    window.removeEventListener = (type, listener, options) => {
+      if (type === 'beforeunload') window.__beforeUnloadListeners.delete(listener);
+      return remove(type, listener, options);
+    };
+  });
   await context.addInitScript(()=>{if(!localStorage.getItem('fixture-initialized')) {localStorage.setItem('fixture-user',JSON.stringify({uid:'owner',isAnonymous:false}));localStorage.setItem('fixture-initialized','true');}});
   const page=await context.newPage();
-  const dialogTypes=[]; page.on('dialog',d=>{dialogTypes.push(d.type());d.accept();});
+  const dialogTypes=[]; page.on('dialog',d=>{dialogTypes.push(`${d.type()}:${page.url()}`);d.accept();});
   await page.goto(origin+'/exam.html?track=track');
   await page.locator('#questions input').first().waitFor();
   // On-device durability now turns on by itself — there's no consent button
@@ -131,13 +152,15 @@ test('actual exam and trial pages reconnect, confirm results and retain trial au
   await page.waitForFunction(()=>document.querySelector('#questions input')?.disabled);
   await new Promise(async resolve=>{while(!completionRequested) await new Promise(r=>setTimeout(r,20));resolve();});
   assert.match(page.url(),/exam.html/); assert.equal(docs.get('attempts/paid').status,'in_progress');
+  dialogTypes.length = 0;
+  const listenersBeforeCompletion = await page.evaluate(() => window.__beforeUnloadListeners.size);
   releaseGate(); gate=null;
   await page.waitForURL('**/results.html?attempt=paid'); await page.locator('.final-grade').waitFor();
   // Regression check (operator report, 2026-09-15): a candidate who just
   // finished must never see the browser's native "leave this page?" prompt
   // on the redirect to results.html — openAttemptSession's own beforeunload
   // guard has to be torn down before exam.js's onCompleted navigates away.
-  assert.ok(!dialogTypes.includes('beforeunload'), 'no beforeunload prompt should fire on the completion redirect');
+  assert.ok(!dialogTypes.some(item => item.startsWith('beforeunload:')), `no beforeunload prompt should fire on the completion redirect (listeners=${listenersBeforeCompletion}): ${dialogTypes.join(', ')}`);
   assert.deepEqual(docs.get('attempts/paid').answers.q,['e']);
   await page.waitForFunction(async()=>{const {attemptStorage}=await import('./attempt-storage.js');return (await attemptStorage.list('owner'))[0]?.resultsLoaded;});
   readError='unavailable'; await page.reload(); await page.locator('.final-grade').waitFor();
@@ -146,7 +169,10 @@ test('actual exam and trial pages reconnect, confirm results and retain trial au
   // One malformed record does not suppress a valid owner-bound result.
   await page.evaluate(async()=>{await new Promise((resolve,reject)=>{const r=indexedDB.open('mauriexam-private-v1',1);r.onsuccess=()=>{const tx=r.result.transaction('attempts','readwrite');tx.objectStore('attempts').put({key:'broken',uid:'owner',version:1});tx.oncomplete=resolve;tx.onerror=reject;};});});
   assert.equal(await page.evaluate(async()=>{const {attemptStorage}=await import('./attempt-storage.js');return (await attemptStorage.list('owner')).length;}),1);
-  await context.setOffline(true); await page.goto(origin+'/index.html'); await page.locator('#status-section:not([hidden])').waitFor();
+  await context.setOffline(true); await page.goto(origin+'/index.html');
+  await page.locator('#status-section:not([hidden])').waitFor().catch(async error => {
+    throw new Error(`${error.message}; auth=${await page.evaluate(() => ({uid: window.localStorage.getItem('fixture-user'), body: document.body.innerText}))}`);
+  });
   const previousQueries=queries; await context.setOffline(false);
   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await page.waitForFunction(()=>document.querySelector('.status-card') !== null, null, {timeout:5000}).catch(async error => {
