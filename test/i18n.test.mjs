@@ -8,6 +8,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { translations, t, resolveBilingual, resolveDir, DEFAULT_LANG } from '../candidate-app/public/i18n-core.js';
+import {
+  counterpartTrackId,
+  eligibleCounterpartUrl,
+  isActiveNonExpiredActivation,
+  rewriteTrackUrl,
+} from '../candidate-app/public/track-language-core.js';
 
 describe('i18n-core.js t()', () => {
   it('returns the requested language when present', () => {
@@ -61,5 +67,54 @@ describe('i18n-core.js resolveDir()', () => {
     assert.equal(resolveDir('ar'), 'rtl');
     assert.equal(resolveDir('fr'), 'ltr');
     assert.equal(resolveDir(DEFAULT_LANG), 'rtl');
+  });
+});
+
+describe('track-language-core.js counterpart routing', () => {
+  it('derives the French counterpart without hardcoding a Track', () => {
+    assert.equal(counterpartTrackId('cnss-cadre-economique', 'fr'), 'cnss-cadre-economique-fr');
+  });
+
+  it('derives the Arabic counterpart from a French Track', () => {
+    assert.equal(counterpartTrackId('cnss-cadre-economique-fr', 'ar'), 'cnss-cadre-economique');
+  });
+
+  it('requires an active activation whose access window has not expired', () => {
+    const now = new Date('2026-10-21T12:00:00Z');
+    assert.equal(isActiveNonExpiredActivation({ status: 'active' }, now), true);
+    assert.equal(isActiveNonExpiredActivation({ status: 'active', attemptCreditsRemaining: 0 }, now), true);
+    assert.equal(isActiveNonExpiredActivation({ status: 'inactive' }, now), false);
+    assert.equal(isActiveNonExpiredActivation({ status: 'active', accessWindowEnd: new Date('2026-10-21T11:59:59Z') }, now), false);
+    assert.equal(isActiveNonExpiredActivation({ status: 'active', accessWindowEnd: new Date('2026-10-21T12:00:01Z') }, now), true);
+  });
+
+  it('preserves unrelated query parameters and the hash while replacing only track', () => {
+    assert.equal(
+      rewriteTrackUrl('https://mauriexam.web.app/revision.html?track=cnss-cadre-economique&source=account#glossary', 'cnss-cadre-economique-fr'),
+      'https://mauriexam.web.app/revision.html?track=cnss-cadre-economique-fr&source=account#glossary'
+    );
+  });
+
+  it('returns a counterpart URL only for a signed-in candidate with an eligible Track and activation', () => {
+    const input = {
+      trackId: 'cnss-cadre-economique',
+      targetLang: 'fr',
+      currentUrl: 'https://mauriexam.web.app/revision.html?track=cnss-cadre-economique',
+      user: { uid: 'candidate-1', isAnonymous: false },
+      counterpartExists: true,
+      activation: { status: 'active', attemptCreditsRemaining: 0 },
+      now: new Date('2026-10-21T12:00:00Z'),
+    };
+    assert.equal(
+      eligibleCounterpartUrl(input),
+      'https://mauriexam.web.app/revision.html?track=cnss-cadre-economique-fr'
+    );
+    assert.equal(eligibleCounterpartUrl({ ...input, user: { uid: 'candidate-1', isAnonymous: true } }), null);
+    assert.equal(eligibleCounterpartUrl({ ...input, counterpartExists: false }), null);
+    assert.equal(eligibleCounterpartUrl({ ...input, activation: { status: 'inactive' } }), null);
+    assert.equal(eligibleCounterpartUrl({
+      ...input,
+      activation: { status: 'active', accessWindowEnd: new Date('2026-10-21T12:00:00Z') },
+    }), null);
   });
 });

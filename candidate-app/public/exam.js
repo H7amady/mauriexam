@@ -26,11 +26,14 @@ import { formatPoints } from './exam-score.js';
 import { deadlineOf, correctForClockSkew, attemptStorage } from './attempt-storage.js';
 import { openAttemptSession } from './attempt-session.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
+import { createTrackLanguageTargetResolver } from './track-language.js';
 
 applyTranslations();
-initLangToggle(document.getElementById('exam-lang-toggle'));
 
 const trackId = new URLSearchParams(location.search).get('track');
+initLangToggle(document.getElementById('exam-lang-toggle'), {
+  resolveTarget: createTrackLanguageTargetResolver({ auth, db, trackId }),
+});
 
 const trackNameEl = document.getElementById('track-name');
 const timerEl = document.getElementById('timer');

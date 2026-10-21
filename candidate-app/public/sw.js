@@ -17,13 +17,14 @@
 // one-shot lever, not a standing setting: back to `false` right away so it
 // doesn't switch code under a candidate mid-attempt on some future routine
 // deploy.
-const FORCE_TAKEOVER = true;
-const RELEASE = 'candidate-shell-20261017-professional-preparation';
+const FORCE_TAKEOVER = false;
+const RELEASE = 'candidate-shell-20261021-language-counterpart';
 const LOCAL = ['index.html', 'exam.html', 'trial.html', 'sample.html', 'results.html', 'review.html', 'revision.html', 'offline.js',
   'firebase-config.js', 'auth-storage.js', 'alias.js', 'status.js', 'status-core.js', 'track-experience.js', 'exam.js',
   'exam-core.js', 'exam-draw.js', 'exam-score.js', 'bank-coverage.js', 'trial.js', 'trial-core.js',
   'trial-functions.js', 'sample.js', 'results.js', 'review.js', 'review-access.js', 'revision.js', 'revision-core.js', 'attempt-storage.js',
-  'attempt-sync.js', 'attempt-session.js', 'i18n.js', 'i18n-core.js', 'icon.png', 'logo-full.png', 'favicon-32.png'];
+  'attempt-sync.js', 'attempt-session.js', 'i18n.js', 'i18n-core.js', 'track-language.js', 'track-language-core.js',
+  'icon.png', 'logo-full.png', 'favicon-32.png'];
 const CDN = ['app', 'auth', 'firestore', 'functions'].map(name => `https://www.gstatic.com/firebasejs/10.14.1/firebase-${name}.js`);
 const localURLs = LOCAL.map(path => new URL(path, self.registration.scope).href);
 const allowed = new Set([...localURLs, ...CDN]);

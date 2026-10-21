@@ -19,11 +19,14 @@ import { deadlineOf, correctForClockSkew, attemptStorage } from './attempt-stora
 import { openAttemptSession } from './attempt-session.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
 import { categoryPoolsFromTrack } from './review-access.js';
+import { createTrackLanguageTargetResolver } from './track-language.js';
 
 applyTranslations();
-initLangToggle(document.getElementById('review-lang-toggle'));
 
 const trackId = new URLSearchParams(location.search).get('track');
+initLangToggle(document.getElementById('review-lang-toggle'), {
+  resolveTarget: createTrackLanguageTargetResolver({ auth, db, trackId }),
+});
 
 const trackNameEl = document.getElementById('track-name');
 const timerEl = document.getElementById('timer');

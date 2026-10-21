@@ -23,7 +23,11 @@ test('sitemap contains only public canonical page; crawlers can see private noin
   const robots=read('robots.txt');assert.match(robots,/Sitemap: https:\/\/mauriexam.web.app\/sitemap.xml/);
   assert.doesNotMatch(robots,/Disallow:\s*\S/);
   for (const page of ['exam.html','trial.html','results.html']) assert.match(read(page), /name="robots" content="noindex"/);
-  const sw=read('sw.js');assert.match(sw,/candidate-shell-20260910-3/);assert.match(sw,/'auth-storage.js'/);assert.match(sw,/'bank-coverage.js'/);
+  const sw=read('sw.js');
+  assert.match(sw,/candidate-shell-20261021-language-counterpart/);
+  for (const asset of ['auth-storage.js', 'bank-coverage.js', 'track-language.js', 'track-language-core.js']) {
+    assert.match(sw, new RegExp(`'${asset}'`));
+  }
 });
 test('auth capability warning handles restricted storage without handling credentials', async () => {
   const blocked={get localStorage(){throw Error('blocked');},get indexedDB(){throw Error('blocked');}};

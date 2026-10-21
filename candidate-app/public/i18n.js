@@ -62,7 +62,7 @@ export function applyTranslations(root = document) {
  * rendered by the time a candidate might toggle (badges, error banners) —
  * reloading is the only way to guarantee every string re-renders correctly
  * everywhere, not just the handful wired for live updates. */
-export function initLangToggle(container) {
+export function initLangToggle(container, { resolveTarget } = {}) {
   if (!container) return;
   container.innerHTML = '';
   const current = getLang();
@@ -78,9 +78,17 @@ export function initLangToggle(container) {
     button.className = 'lang-toggle-button';
     button.setAttribute('aria-pressed', String(lang === current));
     if (lang === current) button.disabled = true;
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
+      wrap.querySelectorAll('button').forEach(candidate => { candidate.disabled = true; });
       setLang(lang);
-      location.reload();
+      let target = null;
+      try {
+        target = typeof resolveTarget === 'function' ? await resolveTarget(lang) : null;
+      } catch {
+        target = null;
+      }
+      if (target && target !== location.href) location.assign(target);
+      else location.reload();
     });
     wrap.appendChild(button);
   }

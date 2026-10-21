@@ -13,17 +13,20 @@
 // rule regardless of what a visitor does with this page.
 
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from './firebase-config.js';
+import { auth, db } from './firebase-config.js';
 import { formatPoints } from './exam-score.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
+import { createTrackLanguageTargetResolver } from './track-language.js';
 
 applyTranslations();
-initLangToggle(document.getElementById('sample-lang-toggle'));
 
 const MAX_SAMPLES = 3;
 const SAMPLES_KEY = 'mauriexam-samples-used';
 
 const trackId = new URLSearchParams(location.search).get('track');
+initLangToggle(document.getElementById('sample-lang-toggle'), {
+  resolveTarget: createTrackLanguageTargetResolver({ auth, db, trackId }),
+});
 
 const trackNameEl = document.getElementById('track-name');
 const loadErrorEl = document.getElementById('load-error');

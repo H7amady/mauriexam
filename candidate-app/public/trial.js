@@ -19,11 +19,14 @@ import { openAttemptSession } from './attempt-session.js';
 import { startOrResumeTrial, StartTrialError } from './trial-core.js';
 import { formatPoints } from './exam-score.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
+import { createTrackLanguageTargetResolver } from './track-language.js';
 
 applyTranslations();
-initLangToggle(document.getElementById('trial-lang-toggle'));
 
 const trackId = new URLSearchParams(location.search).get('track');
+initLangToggle(document.getElementById('trial-lang-toggle'), {
+  resolveTarget: createTrackLanguageTargetResolver({ auth, db, trackId }),
+});
 
 const trackNameEl = document.getElementById('track-name');
 const timerEl = document.getElementById('timer');

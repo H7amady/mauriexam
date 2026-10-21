@@ -21,11 +21,14 @@ import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { validateRevisionSheet } from './revision-core.js';
 import { t, applyTranslations, initLangToggle } from './i18n.js';
+import { createTrackLanguageTargetResolver } from './track-language.js';
 
 applyTranslations();
-initLangToggle(document.getElementById('revision-lang-toggle'));
 
 const trackId = new URLSearchParams(location.search).get('track');
+initLangToggle(document.getElementById('revision-lang-toggle'), {
+  resolveTarget: createTrackLanguageTargetResolver({ auth, db, trackId }),
+});
 
 const loadErrorEl = document.getElementById('load-error');
 const offlineNoticeEl = document.getElementById('offline-notice');
