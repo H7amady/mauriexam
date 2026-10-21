@@ -35,11 +35,7 @@ const signinError = document.getElementById('signin-error');
 const phoneInput = document.getElementById('signin-phone');
 const passwordInput = document.getElementById('signin-password');
 const signinSubmitButton = signinForm.querySelector('button[type="submit"]');
-const sessionRetryButton = document.createElement('button');
-sessionRetryButton.type = 'button';
-sessionRetryButton.textContent = t('common.retry');
-sessionRetryButton.hidden = true;
-signinError.after(sessionRetryButton);
+const sessionRetryButton = document.getElementById('session-retry-button');
 
 const loadingScreen = document.getElementById('loading-screen');
 const statusSection = document.getElementById('status-section');
