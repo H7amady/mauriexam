@@ -24,6 +24,7 @@ import { getTrackExperience } from './track-experience.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle, getLang } from './i18n.js';
 import { functions } from './trial-functions.js';
 import { ensureCurrentCandidateSession } from './candidate-session.js';
+import { installCandidateSessionGuard } from './session-guard.js';
 
 applyTranslations();
 initLangToggle(document.getElementById('signin-lang-toggle'));
@@ -65,6 +66,7 @@ let unsubscribeActivations = null;
 let sessionSetup = null;
 let sessionSetupUid = null;
 let passwordSignInPending = false;
+const statusSessionGuard = installCandidateSessionGuard({ auth, functions });
 const trackInfoCache = new Map();
 const revisionSheetCache = new Map();
 
@@ -511,9 +513,12 @@ function watchActivations(uid) {
       statusEmpty.hidden = true;
       cards.forEach((card) => statusList.appendChild(card));
     },
-    (error) => {
-      statusError.textContent = `${t('status.loadActivationFailedPrefix')} ${error?.message || error}`;
-      statusError.hidden = false;
+    () => {
+      void statusSessionGuard.checkNow().then((state) => {
+        if (state === 'displaced') return;
+        statusError.textContent = t('status.loadActivationFailedPrefix');
+        statusError.hidden = false;
+      });
     }
   );
 }
