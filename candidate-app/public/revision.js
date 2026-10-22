@@ -23,6 +23,7 @@ import { validateRevisionSheet } from './revision-core.js';
 import { t, applyTranslations, initLangToggle } from './i18n.js';
 import { createTrackLanguageTargetResolver } from './track-language.js';
 import { functions } from './trial-functions.js';
+import { ensureCurrentCandidateSession } from './candidate-session.js';
 import { installCandidateSessionGuard } from './session-guard.js';
 
 applyTranslations();
@@ -284,11 +285,36 @@ async function begin(user) {
   }
 }
 
+async function beginAfterSession(user) {
+  // Offline revisits use the last validated local copy and do not need a
+  // network session check. Online reads are protected by Firestore's
+  // current-session rule, so establish/validate that session before the
+  // first trackRevisionSheets read instead of racing it in the background.
+  if (!navigator.onLine) {
+    await begin(user);
+    return;
+  }
+  try {
+    await ensureCurrentCandidateSession({ auth, functions });
+    if (auth.currentUser?.uid !== user.uid) return;
+    await begin(user);
+  } catch {
+    const state = await sessionGuard.checkNow();
+    if (state === 'displaced') return;
+    const cached = readCache(trackId);
+    if (cached) {
+      offlineNoticeEl.hidden = false;
+      renderSheet(cached);
+    } else {
+      showError(t('revision.loadFailed'));
+    }
+  }
+}
+
 onAuthStateChanged(auth, (user) => {
   if (!user || user.isAnonymous) {
     showError(t('common.signInFirst'));
     return;
   }
-  void sessionGuard.checkNow();
-  begin(user);
+  void beginAfterSession(user);
 });

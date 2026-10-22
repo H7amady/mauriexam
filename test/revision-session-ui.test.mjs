@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const revisionPath = new URL('../candidate-app/public/revision.js', import.meta.url);
+const workerPath = new URL('../candidate-app/public/sw.js', import.meta.url);
+
+test('revision sheets establish the protected candidate session before reading Firestore', async () => {
+  const script = await readFile(revisionPath, 'utf8');
+
+  assert.match(script, /import \{ ensureCurrentCandidateSession \} from '\.\/candidate-session\.js';/);
+  assert.match(script, /await ensureCurrentCandidateSession\(\{ auth, functions \}\);/);
+  assert.match(script, /await begin\(user\);/);
+  assert.doesNotMatch(script, /void sessionGuard\.checkNow\(\);\s*begin\(user\);/);
+});
+
+test('the revision-session repair ships in a new candidate shell', async () => {
+  const worker = await readFile(workerPath, 'utf8');
+  assert.match(worker, /candidate-shell-20261022-revision-session/);
+});
