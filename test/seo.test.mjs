@@ -24,7 +24,7 @@ test('sitemap contains only public canonical page; crawlers can see private noin
   assert.doesNotMatch(robots,/Disallow:\s*\S/);
   for (const page of ['exam.html','trial.html','results.html']) assert.match(read(page), /name="robots" content="noindex"/);
   const sw=read('sw.js');
-  assert.match(sw,/candidate-shell-20261022-revision-session/);
+  assert.match(sw,/candidate-shell-20261022-force-all-updates/);
   for (const asset of ['auth-storage.js', 'bank-coverage.js', 'track-language.js', 'track-language-core.js', 'candidate-session.js', 'candidate-session-core.js', 'session-guard.js']) {
     assert.match(sw, new RegExp(`'${asset}'`));
   }

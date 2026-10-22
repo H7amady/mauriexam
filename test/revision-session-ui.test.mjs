@@ -16,5 +16,5 @@ test('revision sheets establish the protected candidate session before reading F
 
 test('the revision-session repair ships in a new candidate shell', async () => {
   const worker = await readFile(workerPath, 'utf8');
-  assert.match(worker, /candidate-shell-20261022-revision-session/);
+  assert.match(worker, /candidate-shell-20261022-force-all-updates/);
 });
