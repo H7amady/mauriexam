@@ -31,7 +31,11 @@ import { createRevisionPdfService } from './revision-pdf-service.js';
 import { buildRevisionPdfHtml } from './revision-pdf-template.js';
 import { renderRevisionPdf } from './revision-pdf-renderer.js';
 
-initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'mauriexam' });
+const STORAGE_BUCKET = process.env.STORAGE_BUCKET || 'mauriexam.firebasestorage.app';
+initializeApp({
+  projectId: process.env.GCLOUD_PROJECT || 'mauriexam',
+  storageBucket: STORAGE_BUCKET,
+});
 
 // Fixed on purpose, not a parameter the caller supplies: this function runs
 // with Admin SDK privileges (no firestore.rules check on its own reads), so

@@ -6,7 +6,10 @@ import { resolveTarget } from './lib/target-project.mjs';
 import { REVISION_PDF_PILOT_TRACKS } from './revision-pdf-pilot-core.mjs';
 
 const { projectId } = resolveTarget();
-const app = initializeApp({ projectId }, `verify-revision-pdf-${Date.now()}`);
+const storageBucket = projectId === 'mauriexam'
+  ? 'mauriexam.firebasestorage.app'
+  : `${projectId}.firebasestorage.app`;
+const app = initializeApp({ projectId, storageBucket }, `verify-revision-pdf-${Date.now()}`);
 const db = getFirestore(app);
 const bucket = getStorage(app).bucket();
 const report = [];
