@@ -144,14 +144,21 @@ function revisionPdfDependencies() {
         html: buildRevisionPdfHtml({ sheet, trackName, language, phone, generatedLabel }),
       });
     },
-    uploadPdf: async (storagePath, buffer, filename) => bucket.file(storagePath).save(buffer, {
+    uploadPdf: async (storagePath, buffer, filename, deleteAtMillis) => bucket.file(storagePath).save(buffer, {
       resumable: false,
       metadata: {
         contentType: 'application/pdf',
         cacheControl: 'private, max-age=0, no-store',
         contentDisposition: `attachment; filename="MauriExam-revision.pdf"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        customTime: new Date(deleteAtMillis).toISOString(),
       },
     }),
+    deleteObsoleteArtifacts: async ({ uid, trackId, keepStoragePath }) => {
+      const [files] = await bucket.getFiles({ prefix: `revision-pdfs/${uid}/${trackId}/` });
+      await Promise.all(files
+        .filter((file) => file.name !== keepStoragePath)
+        .map((file) => file.delete({ ignoreNotFound: true }).catch(() => undefined)));
+    },
     artifactExists: async (storagePath) => (await bucket.file(storagePath).exists())[0],
     createSignedUrl: async (storagePath, expiresAtMillis) => (await bucket.file(storagePath).getSignedUrl({
       version: 'v4', action: 'read', expires: expiresAtMillis,

@@ -54,10 +54,32 @@ test('valid current candidate reaches the artifact layer', async () => {
 });
 
 test('passes a safe localized filename to private object upload', async () => {
-  let uploadedFilename;
-  const ctx = fixture({ uploadPdf: async (_path, _buffer, filename) => { uploadedFilename = filename; } });
+  let upload;
+  const ctx = fixture({
+    nowMillis: () => Date.UTC(2026, 10, 16),
+    loadActivation: async () => ({
+      status: 'active',
+      accessWindowEnd: Date.UTC(2026, 10, 30),
+    }),
+    uploadPdf: async (storagePath, _buffer, filename, deleteAtMillis) => {
+      upload = { storagePath, filename, deleteAtMillis };
+    },
+  });
   await ctx.service(request());
-  assert.match(uploadedFilename, /المسار-ورقة-مراجعة\.pdf$/);
+  assert.match(upload.filename, /المسار-ورقة-مراجعة\.pdf$/);
+  assert.equal(upload.deleteAtMillis, Date.UTC(2026, 10, 30));
+});
+
+test('expires unlimited access PDFs after sixty days and removes obsolete versions', async () => {
+  const now = Date.UTC(2026, 10, 16);
+  let cleanup;
+  const ctx = fixture({
+    nowMillis: () => now,
+    deleteObsoleteArtifacts: async (value) => { cleanup = value; },
+  });
+  await ctx.service(request());
+  assert.equal(cleanup.deleteAtMillis, now + 60 * 24 * 60 * 60 * 1000);
+  assert.match(cleanup.keepStoragePath, /^revision-pdfs\/candidate-1\/cnss-gestionnaire-rh\//);
 });
 
 test('denies unauthenticated, anonymous, and admin callers', async () => {

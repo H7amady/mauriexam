@@ -18,6 +18,17 @@ function anonymousToken(token) {
   return token?.firebase?.sign_in_provider === 'anonymous';
 }
 
+const PDF_MAX_RETENTION_MILLIS = 60 * 24 * 60 * 60 * 1000;
+
+function activationExpiryMillis(activation) {
+  const value = activation?.accessWindowEnd ?? activation?.expiresAt;
+  if (value == null) return null;
+  if (Number.isFinite(value)) return Number(value);
+  if (value instanceof Date) return value.getTime();
+  if (typeof value?.toMillis === 'function') return value.toMillis();
+  return null;
+}
+
 export function createRevisionPdfService(dependencies) {
   const {
     loadProfile,
@@ -29,6 +40,7 @@ export function createRevisionPdfService(dependencies) {
     uploadPdf,
     artifactExists,
     createSignedUrl,
+    deleteObsoleteArtifacts,
     markArtifactReady,
     markArtifactFailed,
     nowMillis = Date.now,
@@ -65,6 +77,11 @@ export function createRevisionPdfService(dependencies) {
       || (activation?.trackId && activation.trackId !== trackId)) {
       throw makeError('permission-denied', 'active-track-subscription-required');
     }
+    const activationExpiry = activationExpiryMillis(activation);
+    const deleteAtMillis = Math.min(
+      activationExpiry ?? Number.POSITIVE_INFINITY,
+      now + PDF_MAX_RETENTION_MILLIS,
+    );
 
     const track = await loadTrack(trackId);
     if (!track || track.published !== true || track.revisionPdfEnabled !== true) {
@@ -111,8 +128,11 @@ export function createRevisionPdfService(dependencies) {
     try {
       const buffer = await renderPdf({ sheet, trackName: track.name ?? track.title ?? sheet.title,
         language: sheet.language, phone: String(profile.phone ?? '') });
-      await uploadPdf(storagePath, buffer, filename);
+      await uploadPdf(storagePath, buffer, filename, deleteAtMillis);
       await markArtifactReady({ artifactId, storagePath, size: buffer.length, updatedAtMillis: nowMillis() });
+      if (deleteObsoleteArtifacts) {
+        await deleteObsoleteArtifacts({ uid, trackId, keepStoragePath: storagePath, deleteAtMillis });
+      }
       const expiresAtMillis = nowMillis() + 10 * 60 * 1000;
       return {
         downloadUrl: await createSignedUrl(storagePath, expiresAtMillis),
