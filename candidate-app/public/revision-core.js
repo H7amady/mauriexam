@@ -126,6 +126,7 @@ export function validateRevisionSheet(raw) {
     : [];
   if (sections.length === 0) return null;
   return {
+    pdfEnabled: raw.pdfEnabled === true,
     title,
     subtitle: isNonEmptyString(raw.subtitle) ? raw.subtitle.trim() : '',
     updatedLabel: isNonEmptyString(raw.updatedLabel) ? raw.updatedLabel.trim() : '',

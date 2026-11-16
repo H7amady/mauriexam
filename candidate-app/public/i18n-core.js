@@ -320,6 +320,13 @@ export const translations = {
   'revision.answerOutline': { ar: 'محاور الإجابة:', fr: 'Plan de réponse :' },
   'revision.strongAnswer': { ar: 'عناصر الإجابة القوية:', fr: "Critères d'une réponse solide :" },
   'revision.commonMistakes': { ar: 'أخطاء شائعة:', fr: 'Erreurs fréquentes :' },
+  'revision.pdfDownload': { ar: 'تنزيل نسخة PDF شخصية', fr: 'Télécharger mon PDF personnalisé' },
+  'revision.pdfGenerating': { ar: 'جارٍ إعداد ملفك…', fr: 'Préparation de votre fichier…' },
+  'revision.pdfSubscriberOnly': { ar: 'يتطلب التنزيل اشتراكًا نشطًا على هذا الجهاز.', fr: 'Le téléchargement exige un abonnement actif sur cet appareil.' },
+  'revision.pdfUnavailable': { ar: 'نسخة PDF غير متاحة لهذا المسار حاليًا.', fr: "La version PDF n’est pas disponible pour cette filière." },
+  'revision.pdfRetryLater': { ar: 'الملف قيد الإعداد. حاول مرة أخرى بعد قليل.', fr: 'Le fichier est en préparation. Réessayez dans un instant.' },
+  'revision.pdfOffline': { ar: 'يجب الاتصال بالإنترنت لتنزيل الملف.', fr: 'Une connexion Internet est nécessaire pour télécharger le fichier.' },
+  'revision.pdfFailed': { ar: 'تعذر إعداد الملف. حاول مرة أخرى.', fr: 'Impossible de préparer le fichier. Veuillez réessayer.' },
 };
 
 /**

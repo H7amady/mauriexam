@@ -30,6 +30,7 @@ describe('revision-core.js validateRevisionSheet (pure, no emulator)', () => {
   it('passes a fully well-formed sheet through unchanged', () => {
     const result = validateRevisionSheet(validSheet);
     assert.deepEqual(result, {
+      pdfEnabled: false,
       title: 'ورقة مراجعة كاتب ضبط',
       subtitle: '',
       updatedLabel: '20 سبتمبر 2026',
@@ -90,6 +91,9 @@ describe('revision-core.js validateRevisionSheet (pure, no emulator)', () => {
     assert.deepEqual(result.glossary, []);
     assert.deepEqual(result.distinctionCards, []);
     assert.deepEqual(result.sources, []);
+    assert.equal(result.pdfEnabled, false);
+    assert.equal(validateRevisionSheet({ ...validSheet, pdfEnabled: true }).pdfEnabled, true);
+    assert.equal(validateRevisionSheet({ ...validSheet, pdfEnabled: 'true' }).pdfEnabled, false);
   });
 
   it('returns null for a missing/blank title', () => {

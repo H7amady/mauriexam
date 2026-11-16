@@ -168,6 +168,25 @@
       line-height: 1.5;
     }
 
+    #revision-pdf-wrap {
+      margin: 0 0 1rem;
+    }
+
+    #revision-pdf-download {
+      width: 100%;
+      min-height: 3rem;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #revision-pdf-download:disabled { opacity: 0.65; cursor: wait; }
+    #revision-pdf-message { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--error); }
+
     #sheet-how-to-use {
       background: var(--card-bg);
       border: 1px solid var(--border);
@@ -405,6 +424,10 @@
       <p id="sheet-subtitle" hidden></p>
       <p id="sheet-updated"></p>
       <div id="sheet-disclaimer" class="notice" hidden></div>
+      <div id="revision-pdf-wrap" hidden>
+        <button id="revision-pdf-download" type="button" data-i18n="revision.pdfDownload">تنزيل نسخة PDF شخصية</button>
+        <p id="revision-pdf-message" role="status" hidden></p>
+      </div>
       <ul id="sheet-how-to-use" class="revision-bullets" hidden></ul>
       <details id="sheet-glossary-details" class="study-tool" hidden>
         <summary>

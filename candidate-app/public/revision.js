@@ -18,6 +18,7 @@
 
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import { auth, db } from './firebase-config.js';
 import { validateRevisionSheet } from './revision-core.js';
 import { t, applyTranslations, initLangToggle } from './i18n.js';
@@ -25,6 +26,7 @@ import { createTrackLanguageTargetResolver } from './track-language.js';
 import { functions } from './trial-functions.js';
 import { ensureCurrentCandidateSession } from './candidate-session.js';
 import { installCandidateSessionGuard } from './session-guard.js';
+import { downloadRevisionPdf, revisionPdfUiState } from './revision-pdf-core.js';
 
 applyTranslations();
 
@@ -59,6 +61,31 @@ const interviewCountEl = document.getElementById('sheet-interview-count');
 const interviewEl = document.getElementById('sheet-interview');
 const sourcesWrapEl = document.getElementById('sheet-sources-wrap');
 const sourcesEl = document.getElementById('sheet-sources');
+const pdfWrapEl = document.getElementById('revision-pdf-wrap');
+const pdfButtonEl = document.getElementById('revision-pdf-download');
+const pdfMessageEl = document.getElementById('revision-pdf-message');
+const callCreateRevisionPdf = httpsCallable(functions, 'createRevisionPdf');
+
+function setPdfState(state, errorCode = '') {
+  const ui = revisionPdfUiState(state, errorCode);
+  pdfButtonEl.disabled = ui.disabled;
+  pdfButtonEl.textContent = t(ui.labelKey);
+  pdfMessageEl.hidden = state !== 'error';
+  pdfMessageEl.textContent = state === 'error' ? t(ui.labelKey) : '';
+}
+
+pdfButtonEl.addEventListener('click', async () => {
+  if (pdfButtonEl.disabled) return;
+  setPdfState('loading');
+  try {
+    await downloadRevisionPdf({ callCreateRevisionPdf, trackId, documentRef: document, navigatorRef: navigator });
+    setPdfState('success');
+  } catch (error) {
+    const code = String(error?.code ?? '').split('/').pop() || 'internal';
+    setPdfState('error', code);
+  }
+});
+
 function renderSourceLinks(container, sources) {
   container.innerHTML = '';
   sources.forEach((source) => {
@@ -108,6 +135,8 @@ function renderSheet(sheet) {
   updatedEl.hidden = !sheet.updatedLabel;
   disclaimerEl.textContent = sheet.disclaimer;
   disclaimerEl.hidden = !sheet.disclaimer;
+  pdfWrapEl.hidden = sheet.pdfEnabled !== true;
+  setPdfState('idle');
 
   howToUseEl.innerHTML = '';
   sheet.howToUse.forEach((tip) => {
