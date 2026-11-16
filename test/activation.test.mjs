@@ -1125,6 +1125,44 @@ describe('FR-4 Candidate Views Own Activation Status', () => {
 });
 
 describe('Free-trial feature: anonymous sessions cannot read the questions collection directly (AD-16 hardening)', () => {
+  it('allows an anonymous visitor to read and save only their own server-created trial attempt', async () => {
+    const uid = 'trial-attempt-owner';
+    const attemptId = `trial_${uid}_${TRACK_ID}`;
+    await adminDb.collection('attempts').doc(attemptId).set({
+      candidateUid: uid,
+      trackId: TRACK_ID,
+      status: 'in_progress',
+      startedAt: Timestamp.now(),
+      timeLimitMinutes: 5,
+      questions: [{ questionId: 'embedded-trial-question' }],
+      answers: {},
+      isTrial: true,
+    });
+    await adminDb.collection('attempts').doc('paid-looking-anonymous-attempt').set({
+      candidateUid: uid,
+      trackId: TRACK_ID,
+      status: 'in_progress',
+      startedAt: Timestamp.now(),
+      timeLimitMinutes: 120,
+      questions: [],
+      answers: {},
+    });
+
+    const anonymousDb = testEnv
+      .authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous' } })
+      .firestore();
+    const ownTrial = doc(anonymousDb, 'attempts', attemptId);
+
+    await assertSucceeds(getDoc(ownTrial));
+    await assertSucceeds(updateDoc(ownTrial, { answers: { 'embedded-trial-question': ['a'] } }));
+    await assertSucceeds(updateDoc(ownTrial, {
+      status: 'completed',
+      submittedAt: serverTimestamp(),
+      score: { totalPoints: 0, maxPoints: 1, scaledOutOf20: 0 },
+    }));
+    await assertFails(getDoc(doc(anonymousDb, 'attempts', 'paid-looking-anonymous-attempt')));
+  });
+
   it('denies an anonymous session reading a question document', async () => {
     const questionRef = adminDb.collection('questions').doc('trial-rule-test-question');
     await questionRef.set({

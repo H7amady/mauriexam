@@ -37,7 +37,7 @@ initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'mauriexam' });
 // specifically because it's re-validated below against the Track's own
 // `published` flag rather than trusted outright, the same gate a real
 // Attempt's Track already has to clear.
-const TRIAL_TIME_LIMIT_MINUTES = 3;
+const TRIAL_TIME_LIMIT_MINUTES = 1;
 
 // Trial-eligible means a real, full-size bank (every real filière so far
 // draws 60) — not a smaller reference/test seed like water-engineer's

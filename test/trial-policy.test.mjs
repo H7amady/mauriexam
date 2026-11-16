@@ -20,7 +20,7 @@ after(async()=>{await Promise.all(getApps().map(app=>deleteApp(app)));});
 test('anonymous callable uses proportional policy, keeps time restriction and resumes the stored snapshot',async()=>{
   const request={auth:{uid:'anon-policy',token:{firebase:{sign_in_provider:'anonymous'}}},data:{trackId}};
   const first=await startTrial.run(request), ref=db.doc(`attempts/${first.attemptId}`), saved=(await ref.get()).data();
-  assert.equal(saved.timeLimitMinutes,3);assert.equal(saved.isTrial,true);assert.equal(saved.questions.length,60);
+  assert.equal(saved.timeLimitMinutes,1);assert.equal(saved.isTrial,true);assert.equal(saved.questions.length,60);
   assert.ok([44,45].includes(saved.questions.filter(q=>q.weight===1.2).length));
   for(const [category,count]of Object.entries(fixture.track.categoryQuotas))assert.equal(saved.questions.filter(q=>q.category===category).length,count);
   await track.update({weightDrawPolicy:{mode:'unsupported'}});

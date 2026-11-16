@@ -93,7 +93,7 @@ function formatSeconds(totalSeconds) {
  * in this tab" trade-off. Here it doesn't matter for fairness the way it
  * does for a paid attempt (there's nothing to gain by stalling a free
  * trial), it's purely a UI countdown; the Cloud Function already fixed
- * `timeLimitMinutes` at 5 server-side when the trial was created. */
+ * `timeLimitMinutes` at 1 server-side when the trial was created. */
 // `freshlyStarted` guards against the device's own clock being wrong — see
 // exam.js's identical fix (operator report, 2026-09-16).
 function startTimer(startedAt, timeLimitMinutes, onExpire, freshlyStarted = false) {
@@ -362,7 +362,14 @@ async function begin() {
   }
 }
 
-begin();
+// es-module-shims can evaluate this module alongside the browser's native
+// module loader on some clients. Starting twice races two anonymous sign-ins:
+// one attempt renders, then the other Auth identity makes that attempt fail
+// its owner rule. Keep the boot marker on globalThis so it is shared even
+// when two separate module instances are evaluated.
+if (!globalThis.__mauriExamTrialBoot) {
+  globalThis.__mauriExamTrialBoot = begin();
+}
 
 onAuthStateChanged(auth, user => {
   if (session && user?.uid !== session.snapshot.uid) {

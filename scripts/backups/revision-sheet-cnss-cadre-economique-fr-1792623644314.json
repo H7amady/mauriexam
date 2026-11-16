@@ -1,0 +1,562 @@
+{
+  "title": "Fiches de révision — Cadre économiste — CNSS",
+  "subtitle": "Référence approfondie du cadre économiste : mécanismes, lecture des indicateurs et analyse appliquée de la protection sociale.",
+  "updatedLabel": "Version approfondie — octobre 2026",
+  "disclaimer": "Cet article est un matériel d’apprentissage et de révision ciblé basé sur la spécialité et les références du concours. Cela ne remplace pas la nécessité de lire intégralement les textes officiels et ne convertit pas les exemples de formation en nouvelles règles juridiques.",
+  "howToUse": [
+    "Comprenez les mécanismes plutôt que les définitions isolées.",
+    "Reliez chaque indicateur à son calcul, son interprétation et ses limites.",
+    "Dans un cas, identifiez le choc, le canal de transmission, les acteurs touchés et l’effet attendu.",
+    "Révisez les distinctions avant les QCM à réponses multiples."
+  ],
+  "glossary": [
+    {
+      "term": "Coût d'opportunité",
+      "definition": "C’est la valeur de la meilleure alternative disponible lors de l’allocation d’une ressource rare."
+    },
+    {
+      "term": "Élasticité-prix de la demande",
+      "definition": "Il mesure la réponse relative de la quantité demandée à un changement relatif du prix."
+    },
+    {
+      "term": "Inflation",
+      "definition": "Une hausse soutenue et généralisée du niveau général des prix affaiblit le pouvoir d'achat."
+    },
+    {
+      "term": "Chômage",
+      "definition": "Il s'agit de ceux qui sont capables et désireux de chercher du travail mais ne peuvent pas le trouver selon la définition statistique."
+    },
+    {
+      "term": "Véritable produit national",
+      "definition": "Il mesure la production à prix constants pour isoler l’effet des variations de prix."
+    },
+    {
+      "term": "Offre et demande",
+      "definition": "L'équilibre est déterminé lorsque la quantité offerte et la quantité demandée sont cohérentes avec d'autres facteurs restant constants."
+    },
+    {
+      "term": "rendement",
+      "definition": "Les résultats sont comparés aux intrants utilisés sur une période spécifiée."
+    },
+    {
+      "term": "Croissance et développement",
+      "definition": "La croissance est une augmentation quantitative de la production tandis que le développement est plus large et inclut les capacités et le bien-être."
+    },
+    {
+      "term": "Politique budgétaire",
+      "definition": "Les dépenses, les revenus et les déficits sont utilisés pour atteindre des objectifs économiques et sociaux."
+    },
+    {
+      "term": "Politique monétaire",
+      "definition": "Cela affecte la liquidité, les conditions de financement et la stabilité des prix via les outils des banques centrales."
+    },
+    {
+      "term": "Invalidité et dette",
+      "definition": "Le déficit est un flux annuel et la dette est un solde accumulé affecté par le déficit, les intérêts et la croissance."
+    },
+    {
+      "term": "Multiplicateur financier",
+      "definition": "Il mesure la variation de la production résultant de modifications des dépenses ou des impôts dans certaines conditions."
+    },
+    {
+      "term": "Impôt progressif",
+      "definition": "Sa charge relative augmente avec la hauteur de la cuvette selon les lattes et les règles applicables."
+    },
+    {
+      "term": "La valeur temporelle de l'argent",
+      "definition": "La valeur du montant actuel diffère d'un montant futur en raison du rendement, du risque et de l'inflation."
+    },
+    {
+      "term": "Le rôle de la banque centrale",
+      "definition": "Cela comprend généralement l’émission de monnaie, la gestion de la politique monétaire et la contribution à la stabilité financière dans le cadre de sa loi."
+    },
+    {
+      "term": "Budget général",
+      "definition": "Un plan juridique estimé pour les revenus et les dépenses au cours d’une période financière."
+    },
+    {
+      "term": "Double entrée",
+      "definition": "Chaque transaction valide affecte au moins deux comptes, le débit et le crédit étant égaux."
+    },
+    {
+      "term": "Droit en espèces",
+      "definition": "La base du droit établit l'effet lorsque le droit ou l'obligation naît, et pas seulement lorsqu'il est payé."
+    },
+    {
+      "term": "Dépréciation",
+      "definition": "Le coût d'un bien amortissable est réparti sur sa durée d'utilité selon une approche organisée."
+    },
+    {
+      "term": "Liquidité",
+      "definition": "Il mesure la capacité à faire face aux obligations à court terme avec des actifs ou des flux appropriés."
+    },
+    {
+      "term": "des flux de trésorerie",
+      "definition": "Il explique les mouvements de trésorerie liés à l'exploitation, aux investissements et au financement au cours de la période."
+    },
+    {
+      "term": "Contrôle interne",
+      "definition": "Un ensemble de politiques et de procédures qui réduisent les risques, soutiennent la validité des informations et protègent les actifs."
+    },
+    {
+      "term": "Moyenne et médiane",
+      "definition": "La moyenne est plus sensible aux valeurs aberrantes que la médiane."
+    },
+    {
+      "term": "Écart type",
+      "definition": "Il mesure la dispersion des valeurs autour de leur moyenne en unités de la variable."
+    },
+    {
+      "term": "Échantillon et biais",
+      "definition": "Un échantillon représentatif nécessite un cadre et une méthode de sélection qui minimisent les biais."
+    },
+    {
+      "term": "Corrélation et causalité",
+      "definition": "La corrélation à elle seule ne prouve pas la causalité."
+    },
+    {
+      "term": "Pourcentage",
+      "definition": "Compare la partie au tout sur la base de cent avec une définition correcte du numérateur et du dénominateur."
+    },
+    {
+      "term": "Indicateur",
+      "definition": "Résume l’évolution d’un phénomène par rapport à une période de base spécifique."
+    },
+    {
+      "term": "Système de distribution",
+      "definition": "Les cotisations récurrentes financent des prestations continues dans le cadre de la solidarité intergénérationnelle."
+    },
+    {
+      "term": "Taux de dépendance",
+      "definition": "Les bénéficiaires ou personnes inactives sont rapportés à la population cotisante selon une définition précisée."
+    },
+    {
+      "term": "Pot et taux",
+      "definition": "L'cotisation dans sa forme la plus simple est le produit du navire concerné multiplié par le tarif."
+    },
+    {
+      "term": "Solde actuariel",
+      "definition": "Compare les ressources et les passifs attendus à long terme selon des hypothèses démographiques et économiques."
+    },
+    {
+      "term": "Mutualisation des risques",
+      "definition": "Les cotisations répartissent le fardeau du risque entre un grand nombre plutôt que de le laisser aux seuls individus."
+    },
+    {
+      "term": "Élargir la couverture",
+      "definition": "Nécessite une commodité d’inscription et de paiement pour entrer dans le secteur volatil non organisé."
+    },
+    {
+      "term": "Efficience et efficacité",
+      "definition": "L’efficience relie les résultats aux ressources et mesure l’atteinte des objectifs."
+    },
+    {
+      "term": "Analyse coûts-avantages",
+      "definition": "Il compare les avantages et les coûts sociaux au fil du temps avec les hypothèses formulées."
+    },
+    {
+      "term": "Indicateurs de performance",
+      "definition": "Il doit être lié aux objectifs, mesurable et vérifiable en temps opportun."
+    },
+    {
+      "term": "Risque pour les agents",
+      "definition": "Cela survient lorsque les informations ou les intérêts du décideur diffèrent de ceux de la partie prenante."
+    },
+    {
+      "term": "Ciblage social",
+      "definition": "Dirige les ressources vers des catégories spécifiques selon des normes et des données vérifiables."
+    },
+    {
+      "term": "Évaluation contrefactuelle",
+      "definition": "Compare le plus fidèlement possible le résultat du bénéficiaire à ce qui lui serait arrivé sans le programme."
+    }
+  ],
+  "distinctionCards": [
+    {
+      "pair": "Sortie nominale/sortie réelle",
+      "rule": "La valeur nominale est mesurée aux prix de la période ; real isole l’effet des changements de prix.",
+      "example": "Si la croissance nominale augmente de 10 % et les prix de 7 %, la croissance réelle ne sera pas de 10 %."
+    },
+    {
+      "pair": "Salaire nominal/salaire réel",
+      "rule": "somme d'argent nominale; pouvoir d’achat réel après impact des prix.",
+      "example": "Une augmentation de salaire de 6 % avec une inflation de 9 % signifie une baisse réelle approximative."
+    },
+    {
+      "pair": "Déficit/dette",
+      "rule": "Flux de déficit en un an ; la dette est un solde accumulé à une date précise.",
+      "example": "Un déficit de 4 % ne signifie pas que le solde de la dette est de 4 %."
+    },
+    {
+      "pair": "Politique fiscale/monétaire",
+      "rule": "La finance concerne les dépenses et les revenus ; cash avec liquidité, intérêts et stabilité monétaire.",
+      "example": "La loi budgétaire est un instrument financier et le taux d’intérêt directeur est un instrument monétaire."
+    },
+    {
+      "pair": "Taux marginal/moyen",
+      "rule": "La limite s'applique au segment supplémentaire ; la moyenne est l'impôt total sur l'assiette totale.",
+      "example": "Entrer dans une tranche supérieure ne signifie pas appliquer son pourcentage à tous les revenus."
+    },
+    {
+      "pair": "Bénéfice/liquidité",
+      "rule": "Le profit est un résultat comptable ; la liquidité est la capacité immédiate de rembourser.",
+      "example": "L'institution peut réaliser des bénéfices et retarder les paiements en raison de la lenteur du recouvrement."
+    },
+    {
+      "pair": "Corrélation/causalité",
+      "rule": "La corrélation est une synchronisation statistique ; la causalité nécessite la conception, le mécanisme et l’exclusion d’explications alternatives.",
+      "example": "L’association de l’absence avec une mauvaise performance ne prouve pas à elle seule l’orientation de la cause."
+    },
+    {
+      "pair": "Moyenne/médiane",
+      "rule": "La moyenne utilise toutes les valeurs et est affectée par les extrêmes ; la médiane divise les valeurs ordonnées.",
+      "example": "Un revenu très élevé peut rendre le courtier crédible au revenu habituel."
+    },
+    {
+      "pair": "Efficacité/efficience",
+      "rule": "L'efficacité compare les résultats aux ressources ; l’efficacité mesure la réalisation des objectifs.",
+      "example": "Le programme peut atteindre son objectif, mais il coûte cher."
+    },
+    {
+      "pair": "Système de distribution/capitalisation",
+      "rule": "La distribution finance les prestations courantes à partir des ressources actuelles ; la capitalisation est l'accumulation d'actifs pour financer des bénéfices ultérieurs.",
+      "example": "Comprendre le système détermine l’impact de la démographie et des rendements."
+    },
+    {
+      "pair": "Taux de dépendance/taux de couverture",
+      "rule": "La dépendance compare les bénéficiaires aux cotisants ; la couverture mesure qui est inclus dans le groupe cible.",
+      "example": "La couverture peut s'étendre et la dépendance augmenter en même temps."
+    },
+    {
+      "pair": "Évaluation d'impact/suivi",
+      "rule": "Le suivi décrit la mise en œuvre et les indicateurs ; l’évaluation d’impact évalue ce que le programme a causé par rapport à un contrefactuel.",
+      "example": "L'amélioration de l'indice après le programme ne prouve pas à elle seule l'effet."
+    },
+    {
+      "pair": "PIB nominal / PIB réel",
+      "rule": "Le nominal varie avec prix et volumes ; le réel neutralise les prix.",
+      "example": "Une valeur plus élevée ne prouve pas plus de production."
+    },
+    {
+      "pair": "Résultat / trésorerie",
+      "rule": "Le résultat suit l’engagement comptable ; la trésorerie suit encaissements et paiements.",
+      "example": "Une vente à crédit augmente le résultat avant le cash."
+    },
+    {
+      "pair": "Corrélation / causalité",
+      "rule": "La corrélation est statistique ; la causalité exige un dispositif qui écarte les explications rivales.",
+      "example": "Deux séries parallèles ne suffisent pas."
+    },
+    {
+      "pair": "Efficience / efficacité",
+      "rule": "L’efficience relie résultat et moyens ; l’efficacité relie résultat et objectif.",
+      "example": "Un service peu coûteux peut manquer sa cible."
+    },
+    {
+      "pair": "Liquidité / solvabilité",
+      "rule": "La liquidité concerne l’échéance courte ; la solvabilité l’ensemble des engagements.",
+      "example": "Des actifs élevés peuvent être indisponibles immédiatement."
+    },
+    {
+      "pair": "Couverture / adéquation",
+      "rule": "La couverture mesure qui est protégé ; l’adéquation mesure si la prestation protège assez.",
+      "example": "Plus d’affiliés ne garantit pas une prestation suffisante."
+    }
+  ],
+  "writtenPrompts": [],
+  "interviewQuestions": [],
+  "sections": [
+    {
+      "category": "Macroéconomie et microéconomie",
+      "title": "Fondamentaux de macro et microéconomie",
+      "bullets": [
+        "Coût d'opportunité : valeur de la meilleure alternative restante lors de l'allocation d'une ressource rare. Il existe même en l’absence de décaissement ; utile pour comparer les alternatives. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Élasticité-prix de la demande : mesure la réactivité relative de la quantité demandée à un changement relatif du prix. Expliquer l'effet du prix sur les revenus ; la direction et la valeur absolue comptent. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Inflation : Hausse soutenue et généralisée du niveau général des prix qui affaiblit le pouvoir d'achat. La hausse d’un produit n’est pas suffisante ; les salaires nominaux sont comparés à un indice des prix. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Chômage : Il concerne ceux qui en sont capables et désireux et qui recherchent du travail mais ne peuvent pas le trouver selon la définition statistique. Tous les non-travailleurs n’entrent pas sur le marché du travail ; elle peut être périodique ou structurelle. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "PIB réel : mesure la production à prix constants pour isoler l’effet des variations de prix. Différent de la puissance nominale ; le nombre d'habitants ne décrit pas la répartition. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Offre et demande : l'équilibre est déterminé lorsque la quantité offerte et la demande sont cohérentes avec d'autres facteurs restant constants. Un choc d’offre peut augmenter les prix et réduire la quantité ; des prix plafonds contraignants peuvent créer des pénuries. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Productivité : la production est comparée aux intrants utilisés pendant une période spécifiée. L’amélioration de la technologie pourrait l’augmenter ; cela ne vaut pas la peine d’augmenter le temps de travail à lui seul. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Croissance et développement : la croissance est une augmentation quantitative de la production tandis que le développement est plus large et inclut les capacités et le bien-être. La production peut augmenter à mesure que les inégalités persistent ; la qualité des institutions affecte le développement. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Le PIB nominal combine prix et volumes ; le PIB réel neutralise l’effet des prix. Une hausse nominale peut donc masquer une stagnation réelle.",
+        "L’élasticité mesure l’intensité de la réaction d’une quantité au prix ou au revenu ; son signe seul ne suffit pas pour prévoir la recette.",
+        "Séparez choc d’offre et choc de demande : une offre réduite peut hausser le prix et baisser le volume, une demande accrue tend à hausser les deux."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Concepts d'économie et de finance - Fonds monétaire international",
+          "url": "https://www.imf.org/external/pubs/ft/fandd/basics/"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Finances publiques et monnaie",
+      "title": "Fondamentaux des finances publiques et de la monnaie",
+      "bullets": [
+        "Politique budgétaire : utilise les dépenses, les revenus et les déficits pour atteindre des objectifs économiques et sociaux. Peut être expansionniste en période de récession ; la durabilité ne doit pas être évaluée sur une seule année. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Politique monétaire : affecte la liquidité, les conditions de financement et la stabilité des prix grâce aux outils de la banque centrale. Une augmentation des taux pourrait supprimer la demande ; la transmission de l’effet prend du temps. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Déficit et dette : le déficit est un flux annuel et la dette est un solde accumulé affecté par le déficit, les intérêts et la croissance. Le montant de la dette n’est pas suffisant sans son rapport à la capacité de remboursement ; l'excédent initial contribue à la stabilisation. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Multiplicateur fiscal : mesure la variation de la production résultant de modifications des dépenses ou des impôts dans certaines conditions. Affecté par l'épargne et les importations; ce n’est pas constant dans toutes les circonstances. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Impôt progressif : Sa charge relative augmente avec la hausse de l'assiette selon les tranches et règles applicables. Il faut distinguer le taux marginal du taux moyen ; vous pouvez parvenir à une redistribution. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Valeur temporelle de l'argent : la valeur d'un montant actuel diffère d'un montant futur en raison du rendement, du risque et de l'inflation. Un taux d'actualisation plus élevé diminue la valeur actuelle ; la durée affecte la remise. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Le rôle de la banque centrale : comprend généralement l'émission de monnaie, la gestion de la politique monétaire et la contribution à la stabilité financière dans le cadre de sa loi. Il ne s'agit généralement pas d'une banque commerciale de détail ; peut gérer les réserves. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Budget général : un plan juridique estimé des recettes et des dépenses au cours d'un exercice financier. Le crédit budgétaire constitue une limite d’autorisation, et non un objectif de dépense. La mise en œuvre nécessite une surveillance et des rapports. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "La politique budgétaire agit par dépenses, impôts et déficit ; la politique monétaire par liquidité, taux et crédit. Leurs effets peuvent se renforcer ou se contrarier.",
+        "Le taux réel est approximativement le taux nominal moins l’inflation anticipée ; il éclaire mieux le coût économique de l’emprunt.",
+        "Dette et création monétaire ne sont pas équivalentes ; l’effet dépend du cycle, de la confiance, de l’éviction et des anticipations."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Références en matière de politique monétaire et de stabilité financière — BCEAO",
+          "url": "https://www.bceao.int/fr"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Analyse comptable et financière",
+      "title": "Bases de la comptabilité et de l'analyse financière",
+      "bullets": [
+        "Double entrée : chaque transaction valide affecte au moins deux comptes, le débit et le crédit étant égaux. La balance ne prouve pas l’absence de toute erreur ; la pièce justificative précède l’écriture comptable. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Échéance en espèces : la méthode de la comptabilité d'exercice établit l'effet lorsque le droit ou l'obligation naît, et pas seulement lorsqu'il est payé. Sépare la performance des flux de trésorerie ; les créances apparaissent dans les listes. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Amortissement : Le coût d'un bien amortissable est réparti sur la durée de son utilisation selon une approche systématique. Il ne s’agit pas d’un flux de trésorerie lorsqu’il est prouvé ; elle est liée à l’âge et à la valeur résiduelle. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Liquidité : mesure la capacité à faire face aux obligations immédiates avec des actifs ou des flux appropriés. La rentabilité ne garantit pas la liquidité ; la qualité des créances est importante, pas seulement leur total. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Flux de trésorerie : explique le mouvement des liquidités provenant de l'exploitation, des investissements et du financement au cours de la période. Une organisation peut réaliser des bénéfices avec un manque de liquidités ; l’exploitation durable est une ressource importante. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Contrôle interne : ensemble de politiques et de procédures qui réduisent les risques, garantissent l'exactitude des informations et protègent les actifs. La séparation des tâches réduit les risques d'erreur et de fraude ; cela ne fournit pas une garantie absolue. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Le bilan est un stock à une date, le résultat couvre une période et les flux de trésorerie expliquent les mouvements de liquidité ; bénéfice et cash diffèrent.",
+        "La liquidité couvre le court terme ; endettement et solvabilité apprécient une capacité plus large à absorber les engagements.",
+        "L’analyse d’écart compare réel et budget puis sépare volume, prix et efficacité ; l’écart total n’attribue pas à lui seul la responsabilité."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Concepts d'économie et de finance - Fonds monétaire international",
+          "url": "https://www.imf.org/external/pubs/ft/fandd/basics/"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Statistiques et analyses quantitatives",
+      "title": "Fondamentaux de la statistique et de l'analyse quantitative",
+      "bullets": [
+        "Moyenne et médiane : la moyenne est plus sensible aux valeurs aberrantes que la médiane. La médiane divise les valeurs ordonnées ; une échelle de dispersion avec le centre est requise. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Écart type : Mesure la dispersion des valeurs autour de leur moyenne en unités de la variable. Zéro signifie que les valeurs correspondent ; la comparaison peut nécessiter un coefficient de variation. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Échantillon et biais : Un échantillon représentatif nécessite un cadre et une méthode de sélection qui minimisent les biais. Un grand échantillon ne corrige pas à lui seul le biais de sélection ; la non-réponse peut fausser les résultats. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Corrélation et causalité : La corrélation à elle seule ne prouve pas la causalité. Il peut y avoir un troisième facteur ; le timing, le mécanisme et la conception soutiennent cette inférence. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Pourcentage : Compare une partie au tout sur la base de cent avec une définition correcte du numérateur et du dénominateur. Un changement de 20 % puis de 20 % en sens inverse ne renvoie souvent pas l'original ; les points de pourcentage sont différents de la variation en pourcentage. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Indicateur : Résume l’évolution d’un phénomène par rapport à une période de base spécifique. Changer l’année de référence ne change pas la réalité économique ; les pondérations affectent l'indice composite. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "La moyenne est sensible aux extrêmes, la médiane résiste davantage ; le choix dépend de la distribution et de la question.",
+        "Corrélation ne vaut pas causalité : variable omise, causalité inverse et sélection peuvent expliquer le lien.",
+        "Un intervalle de confiance représente l’incertitude de l’estimation, non la part des individus qu’il contient."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Concepts d'économie et de finance - Fonds monétaire international",
+          "url": "https://www.imf.org/external/pubs/ft/fandd/basics/"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Économie de la protection sociale",
+      "title": "Fondements de l’économie de la protection sociale",
+      "bullets": [
+        "Système de répartition : Les cotisations actuelles financent les prestations continues en solidarité entre générations. Il est influencé par le nombre d'actionnaires et de bénéficiaires ; il ne s'agit pas d'un compte d'épargne purement individuel. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Ratio de dépendance : Compare les bénéficiaires ou personnes inactives à la population cotisante selon une définition énoncée. Sa hausse pourrait exercer une pression sur le financement ; le numérateur et le dénominateur doivent être fixes. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Pot et taux : Dans sa forme la plus simple, la somme du pot en question est multipliée par le taux. Le plafond modifie les revenus potentiels ; le total peut différer du soumis. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Équilibre actuariel : compare les ressources et les passifs attendus à long terme selon des hypothèses démographiques et économiques. Des tests d'allergie sont nécessaires ; une année excédentaire ne prouve pas la durabilité. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Mutualisation des risques : les cotisations répartissent la charge du risque entre un grand nombre plutôt que de la laisser à l'individu seul. Utile contre les chocs inattendus ; la diversification n’élimine pas le risque systémique. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Couverture étendue : Nécessite une commodité d'inscription et de paiement pour entrer dans le secteur volatile non organisé. La simplification et la numérisation peuvent réduire les coûts ; la confiance et la conformité sont des composantes économiques. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "La mutualisation répartit le risque sur un groupe ; une assiette large et un recouvrement régulier stabilisent le financement sans supprimer le besoin de réserves.",
+        "L’équité horizontale traite pareillement les situations comparables ; l’équité verticale tient compte de différences pertinentes de capacité ou de besoin.",
+        "L’équilibre compare cotisations, rendements, prestations et frais dans le temps ; un excédent annuel ne prouve pas la soutenabilité actuarielle."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Rapport sur la protection sociale - Organisation internationale du Travail",
+          "url": "https://www.ilo.org/publications/world-social-protection-report-2024-26-universal-social-protection-climate"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Gouvernance et évaluation des programmes",
+      "title": "Fondements de la gouvernance et de l’évaluation des programmes",
+      "bullets": [
+        "Efficacité et efficience : l'efficience relie les résultats aux ressources et l'efficacité mesure l'atteinte des objectifs. Le programme peut être efficace et coûteux ; le résultat doit être défini. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Analyse coûts-avantages : compare les avantages et les coûts sociaux au fil du temps avec les hypothèses formulées. Inclure autant que possible les impacts non financiers ; nécessite d’éviter le double comptage. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Indicateurs de performance : ils doivent être liés à l’objectif, mesurables et vérifiés en temps opportun. Un indice d'activité n'équivaut pas à un impact final ; une base de référence est nécessaire pour la comparaison. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Risque d'agent : survient lorsque les informations ou les intérêts du décideur diffèrent de ceux de la partie prenante. La transparence, les incitations et la surveillance la limitent ; la séparation des tâches est un outil utile. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Ciblage social : oriente les ressources vers des groupes spécifiques selon des critères et des données vérifiables. Les erreurs d’inclusion et d’exclusion sont toutes deux importantes ; le coût de la vérification fait partie de la conception. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Évaluation contrefactuelle : compare le plus fidèlement possible le résultat du bénéficiaire à ce qui lui serait arrivé sans le programme. Un groupe de comparaison approprié renforce l'estimation ; la comparaison avant et après à elle seule peut être affectée par d’autres facteurs. Le résultat doit être interprété dans les limites des données et des hypothèses retenues.",
+        "Un bon indicateur est défini, mesurable, relié à l’objectif, sourcé, périodique et doté d’une référence ; compter les activités ne suffit pas.",
+        "L’efficience rapporte les résultats aux moyens, l’efficacité mesure l’atteinte du but, l’économie concerne l’acquisition raisonnable des intrants.",
+        "L’évaluation d’impact estime le contrefactuel ; un simple avant/après peut confondre programme et évolution générale."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Protection sociale et travail - Banque mondiale",
+          "url": "https://www.worldbank.org/en/topic/socialprotection"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "Annonce officielle du concours CNSS 2026",
+      "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+    },
+    {
+      "label": "Concepts d'économie et de finance - Fonds monétaire international",
+      "url": "https://www.imf.org/external/pubs/ft/fandd/basics/"
+    },
+    {
+      "label": "Références en matière de politique monétaire et de stabilité financière — BCEAO",
+      "url": "https://www.bceao.int/fr"
+    },
+    {
+      "label": "Rapport sur la protection sociale - Organisation internationale du Travail",
+      "url": "https://www.ilo.org/publications/world-social-protection-report-2024-26-universal-social-protection-climate"
+    },
+    {
+      "label": "Protection sociale et travail - Banque mondiale",
+      "url": "https://www.worldbank.org/en/topic/socialprotection"
+    },
+    {
+      "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+      "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+    },
+    {
+      "label": "Affiliation, déclarations et cotisations — CNSS",
+      "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+    },
+    {
+      "label": "Finances publiques et lois de finances — Ministère des Finances",
+      "url": "https://finances.gov.mr/fr/Lois"
+    },
+    {
+      "label": "Protection sociale — Organisation internationale du Travail",
+      "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+    }
+  ],
+  "updatedAt": {
+    "_seconds": 1792612907,
+    "_nanoseconds": 600000000
+  }
+}

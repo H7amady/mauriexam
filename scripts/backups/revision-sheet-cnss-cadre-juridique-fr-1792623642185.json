@@ -1,0 +1,609 @@
+{
+  "title": "Fiches de révision — Cadre juriste — CNSS",
+  "subtitle": "Référence d’apprentissage approfondie pour le cadre juridique : règles, application, qualification des faits et réponse professionnelle.",
+  "updatedLabel": "Version approfondie — octobre 2026",
+  "disclaimer": "Cet article est un matériel d’apprentissage et de révision ciblé basé sur la spécialité et les références du concours. Cela ne remplace pas la nécessité de lire intégralement les textes officiels et ne convertit pas les exemples de formation en nouvelles règles juridiques.",
+  "howToUse": [
+    "Commencez par les sources et la hiérarchie des normes, puis étudiez le droit du travail et la sécurité sociale avant les contrats et l’OHADA.",
+    "Pour chaque cas : isolez les faits juridiquement utiles, la règle applicable, la condition ou le délai, puis l’effet et l’action appropriée.",
+    "Ne mémorisez pas un taux ou un délai isolé : rattachez-le au champ du texte, au débiteur de l’obligation et à la conséquence du manquement.",
+    "Entraînez-vous à répondre en quatre temps : qualification, règle, application aux faits, conclusion opérationnelle."
+  ],
+  "glossary": [
+    {
+      "term": "Sources de la base juridique",
+      "definition": "La règle juridique dérive de sources reconnues dans le système juridique, en distinguant la source d'origine et les moyens d'interprétation et de raisonnement."
+    },
+    {
+      "term": "Caractéristiques de la règle juridique",
+      "definition": "La règle juridique est générale, abstraite et contraignante, et est associée à une sanction réglementée par l'autorité publique."
+    },
+    {
+      "term": "Droit public et droit privé",
+      "definition": "La division est basée sur la nature des relations, les intérêts et le statut des personnes, et plusieurs branches en relèvent, avec des zones mixtes."
+    },
+    {
+      "term": "Dégradation du texte",
+      "definition": "La loi applique alors ses textes réglementaires et les procédures du Fonds sans enfreindre une règle inférieure plutôt qu’une règle supérieure."
+    },
+    {
+      "term": "Le principe de légalité",
+      "definition": "Le principe de légalité signifie que les autorités et les individus sont soumis aux règles juridiques applicables et au respect de leur hiérarchie et de leurs pouvoirs."
+    },
+    {
+      "term": "Preuve",
+      "definition": "Les moyens de preuve et leur valeur sont déterminés en fonction de la nature de l'incident, du comportement et du texte applicable."
+    },
+    {
+      "term": "Formation du contrat de travail",
+      "definition": "Un contrat de travail est formé par un accord valable portant sur un travail rémunéré effectué sous l'autorité de l'employeur et respectant des conditions impératives."
+    },
+    {
+      "term": "Contrat de travail",
+      "definition": "Le contrat de travail consiste à effectuer un travail pour le compte d'une autre personne et sous son autorité en échange d'un salaire."
+    },
+    {
+      "term": "Durée du contrat",
+      "definition": "La description et la durée du contrat sont déterminées à partir du texte, des faits et des conditions juridiques, et non à partir de la volonté d'une partie après le litige."
+    },
+    {
+      "term": "La récompense",
+      "definition": "La rémunération du travail et le paiement de ses différents éléments doit être prouvée de manière à permettre le contrôle et la protection des droits."
+    },
+    {
+      "term": "Sécurité au travail",
+      "definition": "L’employeur est tenu de prendre des mesures préventives et le travailleur est tenu de respecter les consignes de sécurité légitimes."
+    },
+    {
+      "term": "Mettre fin à la relation",
+      "definition": "Le motif de la résiliation doit être déterminé, la procédure doit être respectée et les faits et les droits qui en découlent doivent être prouvés conformément à la loi."
+    },
+    {
+      "term": "Règlement des conflits",
+      "definition": "Le traitement commence par la détermination des faits, des demandes et de la compétence, puis par l'utilisation de la méthode établie de règlement ou de litige."
+    },
+    {
+      "term": "Droit de grève",
+      "definition": "Le droit de grève s'exerce dans le cadre et dans les conditions légales et ne justifie pas la violence ou l'interdiction forcée des non-grévistes."
+    },
+    {
+      "term": "Soumission obligatoire",
+      "definition": "Les travailleurs relevant du Code du travail ou de la Marine marchande sont initialement soumis au dispositif lorsque les conditions de la loi sont remplies."
+    },
+    {
+      "term": "Nature du fonds",
+      "definition": "La Caisse gère le système de sécurité sociale et jouit de la personnalité juridique et de l'indépendance financière conformément aux textes réglementaires."
+    },
+    {
+      "term": "Les gens du régime",
+      "definition": "Le système comprend les prestations familiales, les risques professionnels, les pensions de vieillesse, d'invalidité et de décès."
+    },
+    {
+      "term": "Affiliation de l’employeur",
+      "definition": "L’employeur assujetti doit compléter l'affiliation et soumettre les données nécessaires conformément aux procédures établies."
+    },
+    {
+      "term": "Enregistrement des travailleurs",
+      "definition": "Immatriculer le travailleur et le rattacher à l'employeur vise à conserver son historique d’assurance et à rattacher correctement les déclarations et les droits à leur titulaire."
+    },
+    {
+      "term": "Accident du travail",
+      "definition": "Un accident du travail est lié à un accident survenu à cause ou pendant le travail, et la protection inclut un accident de la route selon ses conditions."
+    },
+    {
+      "term": "Pension de vieillesse",
+      "definition": "Vérifiez l'âge, la période d'inscription, les mois d'assurance et la cessation d'activité rémunérée selon le texte modifié."
+    },
+    {
+      "term": "Indemnisation familiale",
+      "definition": "Les prestations familiales est liée aux conditions, documents et délais déterminés par le système de sécurité sociale."
+    },
+    {
+      "term": "Déclaration périodique",
+      "definition": "L’employeur est tenu de fournir dans les délais la déclaration périodique correcte et les données permettant le calcul des cotisations."
+    },
+    {
+      "term": "Bol d'cotisation",
+      "definition": "L'assiette des cotisations est déterminée à partir des éléments salariaux légalement inclus, en tenant compte du plafond et des règles applicables."
+    },
+    {
+      "term": "Contrôle documentaire",
+      "definition": "Control compare les relevés, les paies, les contrats, la comptabilité et les données disponibles pour détecter les écarts."
+    },
+    {
+      "term": "Collection",
+      "definition": "Le recouvrement commence par la confirmation de la créance, sa déclaration et la réalisation des étapes et garanties prévues dans le texte."
+    },
+    {
+      "term": "Consentement et capacité",
+      "definition": "Un comportement correct nécessite un consentement valable, la capacité juridique et un objet licite qui remplit les conditions."
+    },
+    {
+      "term": "Sources d'engagement",
+      "definition": "L'obligation peut résulter d'un contrat, d’un fait dommageable, de l’enrichissement sans cause ou de la loi selon le système juridique."
+    },
+    {
+      "term": "Exécution du contrat",
+      "definition": "Le contrat contraignant est exécuté conformément à son contenu et de bonne foi, en tenant compte des règles impératives."
+    },
+    {
+      "term": "Responsabilité civile",
+      "definition": "La responsabilité dans sa forme générale est fondée sur la faute, le dommage et le lien de causalité, sauf si le texte en prévoit un autre fondement."
+    },
+    {
+      "term": "Nullification et annulation",
+      "definition": "L'invalidation est liée à un défaut dans la formation de la disposition, tandis que la résiliation est généralement liée à la non-exécution d'un contrat valide."
+    },
+    {
+      "term": "La personnalité juridique de la société",
+      "definition": "La personnalité juridique de la société lui confère un passif, un nom, un domicile et une qualité dans les limites prescrites, distincts du passif des associés."
+    },
+    {
+      "term": "Distinguer l'entreprise de l'entreprise individuelle",
+      "definition": "L'entreprise dispose d'une personne morale indépendante lorsque ses conditions sont remplies, contrairement à une entreprise individuelle liée à la personne de son propriétaire."
+    },
+    {
+      "term": "Spécialisation",
+      "definition": "La décision est rendue par l'entité ou la personne légalement autorisée dans le délai et le lieu spécifiés."
+    },
+    {
+      "term": "Expliquer la décision et l'action",
+      "definition": "Les données, procédures et motivations doivent être respectées lorsque le texte ou la nature de la décision l'exige."
+    },
+    {
+      "term": "Grief administratif",
+      "definition": "La réclamation demande à l'administration de revoir sa décision selon la méthode et le délai établis."
+    },
+    {
+      "term": "Appel judiciaire",
+      "definition": "Le recours nécessite de préciser la décision, le droit, la qualité, l’intérêt, la compétence et le délai, le cas échéant."
+    },
+    {
+      "term": "Constitution du dossier juridique",
+      "definition": "Le dossier est constitué à partir de faits datés, de documents originaux ou fiables, de la règle appliquée, de l'analyse et du résultat."
+    },
+    {
+      "term": "Ratio et répartition",
+      "definition": "Le montant est calculé en multipliant 80 000 par 6 %, soit 4 800."
+    },
+    {
+      "term": "Changement relatif",
+      "definition": "L'augmentation est de 1 000 et son pourcentage par rapport au montant initial est de 1 000 ÷ 5 000 = 20 %."
+    },
+    {
+      "term": "Règle de proportionnalité",
+      "definition": "Le tarif est de quatre fichiers par heure ; par conséquent, vingt fichiers prennent cinq heures."
+    },
+    {
+      "term": "Calcul de la durée",
+      "definition": "Quatre années complètes équivalent à 48 mois."
+    },
+    {
+      "term": "Lire un tableau",
+      "definition": "Total 60 dossiers, complétez 40 ; autrement dit, 40/60 = environ les deux tiers."
+    },
+    {
+      "term": "Conclusion conditionnelle",
+      "definition": "La règle fait de la signature une condition nécessaire et non suffisante. Le dossier est peut-être signé et encore incomplet."
+    },
+    {
+      "term": "Révéler la contradiction",
+      "definition": "La séquence apparente est contradictoire, il faut donc se référer aux principes avant de construire une conclusion juridique."
+    },
+    {
+      "term": "Moyenne arithmétique",
+      "definition": "Le total est de 60 réclamations et est divisé par trois jours, la moyenne est donc de 20."
+    },
+    {
+      "term": "Informations insuffisantes",
+      "definition": "Le produit de deux inconnues ne peut être calculé ; il est nécessaire de préciser le contenant et le ratio appliqué."
+    },
+    {
+      "term": "Priorisation",
+      "definition": "À court terme, un droit procédural peut s'éteindre ; par conséquent, il faut d’abord s’en assurer en documentant la raison de la priorisation."
+    }
+  ],
+  "distinctionCards": [
+    {
+      "pair": "Juridiction spécifique/locale",
+      "rule": "Le qualitatif détermine la compétence selon la nature du litige. Le local définit la cour spatialement.",
+      "example": "Une réclamation de travail peut être spécifiquement liée à une entité, puis le lieu est déterminé selon la règle."
+    },
+    {
+      "pair": "Réclamation/demande/paiement",
+      "rule": "Un procès est un moyen de protection judiciaire ; la demande est ce que recherche l’adversaire ; le paiement est un moyen de répondre ou de contester.",
+      "example": "La défense d’incompétence ne constitue pas une demande d’indemnisation au fond."
+    },
+    {
+      "pair": "Jugement/commandement",
+      "rule": "L'arbitre tranche un différend selon ses procédures ; la commande pourra être émise dans le cadre de ma fidélité ou de mon urgence, selon le texte.",
+      "example": "Nommer seul ne suffit pas ; regarde la nature et l'effet."
+    },
+    {
+      "pair": "Appel / cassation",
+      "rule": "Le recours reformule le litige dans ses limites ; la cassation contrôle la bonne application de la loi conformément à son système.",
+      "example": "La Cour de cassation n'est pas une troisième instance pour réévaluer tous les faits."
+    },
+    {
+      "pair": "Exécution forcée/exécution volontaire",
+      "rule": "Accomplissement volontaire sans recours au pouvoir de réparation ; al-Jabri a besoin de soutien, de procédures et de garanties.",
+      "example": "L’existence d’une décision ne justifie pas le contournement des procédures d’exécution."
+    },
+    {
+      "pair": "Contrat de travail / contrat de service indépendant",
+      "rule": "Le travail est particulièrement caractérisé par la dépendance et la rémunération ; l'indépendant organise son travail et assume sa véritable indépendance.",
+      "example": "Ce qui compte, c'est la réalité, pas le titre du contrat."
+    },
+    {
+      "pair": "Accident du travail/maladie professionnelle",
+      "rule": "Un accident est un incident lié au travail ; la maladie résulte d'une exposition ou d'un caractère professionnel selon ses conditions.",
+      "example": "Le moment, la cause et le contexte médical et professionnel doivent être documentés."
+    },
+    {
+      "pair": "Inscription/Abonnement/Avantage",
+      "rule": "L'enregistrement prouve la capacité et l'identité ; la souscription est liée au financement et à la durée ; l’avantage est soumis à des conditions d’éligibilité.",
+      "example": "L'enregistrement à lui seul ne permet pas d'acquérir immédiatement tous les avantages."
+    },
+    {
+      "pair": "Pot/taux",
+      "rule": "Le pot est le montant qui lui est appliqué ; ratio légal moyen.",
+      "example": "L’erreur du bol n’est pas corrigée en multipliant simplement le rapport correctement."
+    },
+    {
+      "pair": "Secret professionnel/droit de défense",
+      "rule": "Les données sont protégées et le titulaire de la qualité reçoit les documents nécessaires à sa défense conformément à la procédure.",
+      "example": "La confidentialité n'annule pas la confrontation exigée par la loi."
+    },
+    {
+      "pair": "Invalidation/non-acceptation",
+      "rule": "L'invalidation affecte un acte de procédure défectueux ; le défaut d'acceptation de la demande empêche l'audition de la demande pour une raison liée au droit de poursuivre selon le système.",
+      "example": "La pénalité doit être déterminée en fonction du texte et de la nature du défaut."
+    },
+    {
+      "pair": "Force authentique/exécutive",
+      "rule": "L'authenticité concerne l'effet de la décision judiciaire ; le pouvoir exécutif peut nécessiter une mise en œuvre selon certaines conditions.",
+      "example": "Le jugement peut être établi avant que les procédures nécessaires à son exécution ne soient achevées."
+    },
+    {
+      "pair": "Affiliation / immatriculation du travailleur",
+      "rule": "L’affiliation identifie l’employeur ; l’immatriculation rattache le salarié assuré à sa carrière.",
+      "example": "Le dossier employeur ne remplace pas l’immatriculation individuelle."
+    },
+    {
+      "pair": "Déclaration / paiement",
+      "rule": "La déclaration fournit salaires et périodes ; le paiement acquitte la dette correspondante.",
+      "example": "Une déclaration correcte peut rester impayée."
+    },
+    {
+      "pair": "Accident du travail / maladie professionnelle",
+      "rule": "L’accident est lié à un événement professionnel souvent soudain ; la maladie résulte d’une exposition répondant aux conditions de reconnaissance.",
+      "example": "La chronologie, l’exposition et les preuves médicales déterminent la qualification."
+    },
+    {
+      "pair": "Nullité / résolution",
+      "rule": "La nullité sanctionne un défaut de formation ; la résolution répond à l’inexécution d’un contrat valablement formé.",
+      "example": "Un vice initial diffère d’un manquement ultérieur."
+    },
+    {
+      "pair": "Personnalité morale / responsabilité du dirigeant",
+      "rule": "La société a un patrimoine propre ; le dirigeant peut néanmoins répondre de sa faute ou de son dépassement de pouvoirs.",
+      "example": "La dette sociale n’est pas automatiquement personnelle, mais la fraude n’est pas protégée."
+    },
+    {
+      "pair": "Recours administratif / action juridictionnelle",
+      "rule": "Le premier sollicite l’administration ; la seconde saisit le juge selon compétence et délais.",
+      "example": "Il faut vérifier l’effet du recours administratif sur le délai contentieux."
+    }
+  ],
+  "writtenPrompts": [],
+  "interviewQuestions": [],
+  "sections": [
+    {
+      "category": "Introduction à l'étude du droit et des principes généraux",
+      "title": "Bases d'introduction à l'étude du droit et principes généraux",
+      "bullets": [
+        "Sources de la règle juridique : La règle juridique dérive de sources reconnues dans le système juridique, avec une distinction entre la source d'origine et les moyens d'interprétation et d'inférence. Le rang et la force obligatoire de la source doivent être déterminés. Les textes, la coutume et l’ijtihad ne sont pas égaux dans tous les domaines.",
+        "Caractéristiques de la règle de droit : La règle de droit est générale, abstraite, contraignante, et est associée à une sanction réglementée par l'autorité publique. La généralité ne signifie pas l’appliquer à tout le monde sans discrimination de poste. L'obligation le distingue du conseil purement moral.",
+        "Droit public et droit privé : La division est basée sur la nature des relations, les intérêts et le statut des personnes et elle recouvre de multiples branches, avec des domaines mixtes. Le droit administratif est l'une des branches les plus importantes du droit public. Le droit civil et commercial est l'une des branches les plus importantes du droit privé. Il est également nécessaire de documenter le fondement de la décision pour permettre sa révision.",
+        "Hiérarchie des textes : La loi est appliquée, puis ses textes réglementaires et les procédures du Fonds sans violer la règle inférieure de la règle supérieure. Des instructions internes réglementent le travail et ne modifient pas la loi. En cas de conflit, l'entité vérifie le texte supérieur, ultérieur et spécifique. Il est également nécessaire de documenter le fondement de la décision pour permettre sa révision.",
+        "Le principe de légalité : Le principe de légalité signifie que les autorités et les personnes sont soumises aux règles juridiques applicables et au respect de leur hiérarchie et de leurs pouvoirs. Vérifiez que la résolution correspond au texte ci-dessus. La commodité ne justifie pas la violation d’une norme impérative.",
+        "Preuve : Le moyen de preuve et sa valeur sont déterminés en fonction de la nature de l'incident, du comportement et du texte applicable. Un document électronique peut faire autorité lorsque ses conditions sont remplies. La charge de la preuve dépend de la réclamation, des preuves et des règles spéciales.",
+        "Le conflit de normes se résout par la hiérarchie, le champ matériel et temporel, la spécialité et, à rang égal, la succession des textes. Une note interne ne prime jamais une loi ou un décret.",
+        "La qualification juridique rattache les faits à une catégorie qui détermine le régime applicable. Le nom choisi par les parties ne l’emporte pas sur la réalité de la relation.",
+        "L’analyse d’un droit exige d’identifier son titulaire, son débiteur, le fait générateur, la preuve, la procédure de réclamation et l’effet d’un délai expiré."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://fonctionpublique.gov.mr/ar/techriye"
+        },
+        {
+          "label": "Présentation institutionnelle de la Caisse Nationale de sécurité sociale",
+          "url": "https://www.fonctionpublique.gov.mr/ar/node/47"
+        },
+        {
+          "label": "Code de procédures civiles, commerciales et administratives",
+          "url": "https://procedures.gov.mr/uploads/basejuridiques/202311230856-cpccafr%20mis%20%C3%A0%20jours%202021.pdf"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, assiette et déclarations de cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Service des branches de sécurité sociale — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-464-DU-4-SEPTEMBRE-1967.pdf"
+        },
+        {
+          "label": "Droit commercial général — OHADA",
+          "url": "https://www.ohada.org/droit-commercial-general/"
+        }
+      ]
+    },
+    {
+      "category": "Droit du travail et relations professionnelles",
+      "title": "Fondements du droit du travail et des relations professionnelles",
+      "bullets": [
+        "Formation du contrat de travail : Le contrat de travail est formé par une convention valable pour un travail rémunéré effectué sous l'autorité de l'employeur dans le respect de conditions impératives. Il faut vérifier la capacité, le consentement, la prestation de travail, la rémunération et le lien de subordination. Ce qui compte, c'est la réalité de la relation, pas seulement son titre.",
+        "Contrat de travail : Le contrat de travail consiste à effectuer un travail pour le compte d'autrui et sous son autorité en échange d'un salaire. La subordination juridique la distingue de l'entreprise indépendante. Ce qui compte, c'est la réalité de la relation, et non le seul titre du document.",
+        "Durée du contrat : La description et la durée du contrat sont déterminées à partir du texte, des faits et des conditions juridiques, et non à partir de la volonté d'une partie après le litige. Le contrat à durée déterminée est soumis à ses conditions légales. La poursuite de la mise en œuvre peut avoir des effets déterminés par la loi.",
+        "Salaire : le salaire pour le travail, ses éléments et ses performances doivent être prouvés de manière à permettre le contrôle et la protection des droits. Le bulletin de salaire est un moyen de preuve important. La retenue nécessite une base légale ou contractuelle valable.",
+        "Sécurité au travail : L’employeur est tenu de prendre des mesures préventives et le travailleur est tenu de respecter les consignes de sécurité légitimes. La prévention commence par l'identification et la réduction des risques. La formation et les équipements de protection sont des moyens de prévention.",
+        "Rupture de la relation : Le motif de la rupture doit être déterminé, la procédure doit être respectée et les faits et les droits qui en découlent doivent être prouvés conformément à la loi. Le simple fait de décrire la décision ne prouve pas sa légalité. La documentation et l’audience impliquées améliorent l’intégrité de la procédure.",
+        "Règlement des différends : le traitement commence par la détermination des faits, des demandes et de la compétence, puis par l'utilisation de la méthode établie de règlement ou de litige. La réconciliation n’empêche pas la documentation de ce qui a été convenu. L'autorité compétente est déterminée par la nature du litige et le texte.",
+        "Le droit de grève : Le droit de grève s’exerce dans le cadre et dans les conditions légales, et ne justifie pas la violence ou l’empêchement par la force des non-grévistes. Elle est associée à un conflit collectif et à des procédures déterminées par la loi. Il faut faire une distinction entre l'exercice d'un droit et les actes illicites qui l'accompagnent.",
+        "Le contrat de travail combine prestation, rémunération et lien de subordination. Ce dernier le distingue d’une prestation indépendante, sans que l’intitulé du contrat soit décisif.",
+        "La rupture impose trois contrôles distincts : motif, procédure, puis règlement des droits et remise des documents. La régularité d’un volet ne garantit pas celle des autres.",
+        "La santé-sécurité suit une logique préventive : évaluer le risque, fournir moyens et consignes, signaler et enquêter, puis corriger."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=68212"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, assiette et déclarations de cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Service des branches de sécurité sociale — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-464-DU-4-SEPTEMBRE-1967.pdf"
+        },
+        {
+          "label": "Droit commercial général — OHADA",
+          "url": "https://www.ohada.org/droit-commercial-general/"
+        }
+      ]
+    },
+    {
+      "category": "Sécurité sociale et applications de la CNSS",
+      "title": "Bases de la sécurité sociale et demandes de fonds",
+      "bullets": [
+        "Soumission obligatoire : Les travailleurs relevant du Code du travail ou de la Marine marchande sont initialement soumis au dispositif lorsque les conditions de la loi sont remplies. La nature ou la forme du contrat ne suffit pas à elle seule à écarter l’assujettissement. La capacité, le travail réel et la portée juridique doivent être examinés.",
+        "Nature de la Caisse : La Caisse gère le système de sécurité sociale et jouit de la personnalité juridique et de l'indépendance financière conformément aux textes réglementaires. Il exerce ses pouvoirs dans les limites de la loi et des textes appliqués. L’indépendance financière n’annule pas la supervision ou la tutelle établie.",
+        "Personnes du système : Le système comprend les prestations familiales, les risques professionnels et les pensions de vieillesse, d'invalidité et de décès. Chaque division présente un risque ou un avantage social spécifique. Il n’est pas permis de confondre indemnisation familiale et indemnisation des risques professionnels.",
+        "Affiliation de l’employeur : L’employeur assujetti doit compléter l'affiliation et soumettre les données nécessaires conformément aux procédures établies. L'affiliation est liée au démarrage de l'activité et à l'obtention du qualité d’employeur. L'immatriculation du travailleur ne remplace pas la régularisation du situation de l’employeur.",
+        "Immatriculer le travailleur : Immatriculer le travailleur et le relier à l'employeur vise à conserver son historique d’assurance et à céder des déclarations et des droits à son propriétaire. Les données d’identité et professionnelles sont vérifiées avant l’approbation de l’inscription. La duplication est traitée en corrigeant le dossier et non en créant une nouvelle identité sans examen.",
+        "Accident du travail : Un accident du travail est lié à un accident survenu à cause ou pendant le travail, et la protection inclut un accident de la route selon ses conditions. Le rapport au travail est un élément essentiel de l’adaptation. Un écart personnel par rapport à l’itinéraire habituel peut affecter la protection.",
+        "Pension de vieillesse : Vérifiez l'âge, la période d'affiliation, les mois d'assurance et la cessation de l'activité salariée selon le texte modifié. L'amendement de 2021 a porté l'âge normal à soixante-trois ans. Atteindre l’âge seul ne suffit pas sans le reste des conditions.",
+        "Prestations familiales : Les prestations familiales est liée aux conditions, documents et délais déterminés par le système de sécurité sociale. Examiner la relation du bénéficiaire avec l’assuré et la continuité des conditions. Les faits affectant l’éligibilité doivent être mis à jour.",
+        "Déclaration périodique : L’employeur est tenu de présenter dans les délais la déclaration périodique correcte et avec les données permettant le calcul des cotisations. Il faut rapprocher les identités, les salaires et les périodes aux enregistrements. L'erreur documentée est corrigée selon la procédure au lieu de la masquer.",
+        "Assiette de cotisation : L'assiette de cotisation est déterminée à partir des éléments salariaux légalement inclus, en tenant compte du plafond et des règles applicables. Cela n’assimile pas automatiquement chaque rémunération à un élément sujet. Documentez les éléments exclus et la base de leur exclusion.",
+        "L’affiliation identifie l’employeur ; l’immatriculation identifie le travailleur ; la déclaration établit salaires et périodes ; le paiement exécute la dette de cotisations.",
+        "L’assiette résulte des éléments de rémunération soumis par le texte. Le calcul vient après la détermination de la période, du plafond et des taux applicables.",
+        "Les pensions, les risques professionnels et les prestations familiales obéissent à des faits générateurs, conditions et pièces différents.",
+        "Un dossier de prestation se traite par la qualité, le fait générateur, les pièces, les règles de cumul, le calcul, la motivation et la notification."
+      ],
+      "sources": [
+        {
+          "label": "Présentation institutionnelle de la Caisse Nationale de sécurité sociale",
+          "url": "https://www.fonctionpublique.gov.mr/ar/node/47"
+        },
+        {
+          "label": "Procédures et services sociaux formels",
+          "url": "https://procedures.gov.mr/ar/procedures/categorie/50"
+        },
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://www.fonctionpublique.gov.mr/sites/default/files/2023-10/%D9%85%D8%B4%D8%B1%D9%88%D8%B9%20%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%B1%D9%82%D9%85%202021%20%D9%80%20007.pdf"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, assiette et déclarations de cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Service des branches de sécurité sociale — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-464-DU-4-SEPTEMBRE-1967.pdf"
+        },
+        {
+          "label": "Droit commercial général — OHADA",
+          "url": "https://www.ohada.org/droit-commercial-general/"
+        }
+      ]
+    },
+    {
+      "category": "Contrats, droit commercial et des sociétés",
+      "title": "Bases des contrats, droit commercial et des sociétés",
+      "bullets": [
+        "Consentement et capacité : une conduite appropriée nécessite un consentement réfléchi, une capacité et un objet légitime qui remplit les conditions. Les vices du consentement peuvent affecter la validité du consentement. La capacité s’apprécie selon la personne, l’acte et les dispositions applicables.",
+        "Sources d'obligation : L'obligation peut naître d'un contrat, d'un acte délictuel, d'un enrichissement ou d'une mise à disposition, selon le système juridique. L'identification de la source oriente la règle et la pénalité. N’assumez pas de responsabilité contractuelle sans lien contractuel.",
+        "Exécution du contrat : Le contrat contraignant est exécuté conformément à son contenu et de bonne foi, en tenant compte des règles impératives. L'obligation est déterminée avant de constater le manquement. Une mise en demeure est établie lorsque la loi ou la nature de l’obligation l’exige.",
+        "Responsabilité civile : La responsabilité dans sa forme générale est fondée sur l'erreur, le dommage et le lien de causalité, sauf si le texte en prévoit un autre fondement. Le dommage doit être prouvé et sa nature déterminée. La causalité cesse si une cause externe absorbante est prouvée selon ses conditions.",
+        "Invalidation et résiliation : L'invalidation est liée à un défaut dans la formation de la disposition, tandis que la résiliation est généralement liée à l'incapacité d'exécuter un contrat valide. Les effets et les conditions varient en fonction de la sanction. Les deux termes ne peuvent être utilisés de manière interchangeable sans adaptation.",
+        "La personnalité juridique de la société : La personnalité juridique de la société confère une responsabilité, un nom, un domicile et une éligibilité dans les limites prescrites, distinctes de la responsabilité des associés. La personnalité s'acquiert selon les conditions établies d'établissement et d'immatriculation. Elle est représentée par toute personne ayant le pouvoir d'agir en son nom.",
+        "Distinguer l'entreprise de l'entreprise individuelle : L'entreprise dispose d'une personne morale indépendante lorsque ses conditions sont remplies, contrairement à l'entreprise individuelle liée à la personne de son propriétaire. La forme juridique affecte la responsabilité, la représentation et l'obligation. Le nom commercial à lui seul ne suffit pas à prouver l’existence d’une entreprise.",
+        "La validité du contrat suppose consentement, capacité, contenu et licéité selon le régime applicable ; les sanctions doivent être distinguées : nullité, résolution, dommages-intérêts ou inopposabilité.",
+        "La personnalité morale sépare le patrimoine social de celui des associés. Les pouvoirs et la responsabilité du dirigeant s’analysent séparément ; le RCCM assure notamment la publicité juridique.",
+        "Face à une inexécution, vérifiez la loi applicable, les clauses, la preuve, la mise en demeure, la force majeure et la proportionnalité de la sanction."
+      ],
+      "sources": [
+        {
+          "label": "Code de procédures civiles, commerciales et administratives",
+          "url": "https://procedures.gov.mr/uploads/basejuridiques/202311230856-cpccafr%20mis%20%C3%A0%20jours%202021.pdf"
+        },
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://www.ohada.org/actes-uniformes/"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, assiette et déclarations de cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Service des branches de sécurité sociale — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-464-DU-4-SEPTEMBRE-1967.pdf"
+        },
+        {
+          "label": "Droit commercial général — OHADA",
+          "url": "https://www.ohada.org/droit-commercial-general/"
+        }
+      ]
+    },
+    {
+      "category": "Droit public, légalité et litiges",
+      "title": "Fondements du droit public, de la légalité et du contentieux",
+      "bullets": [
+        "Juridiction : La décision est rendue par l'entité ou la personne légalement autorisée dans le délai et le lieu spécifiés. La délégation nécessite un fondement juridique et des limites précises. Le défaut de compétence n’est pas toujours corrigé par une simple approbation ultérieure.",
+        "Motivation de la décision et procédure : Les données, procédures et motivations doivent être respectées lorsque le texte ou la nature de la décision l'exige. Entendre ce qui est concerné peut être une garantie avant une décision dommageable. La sauvegarde des documents de décision facilite la surveillance et le règlement des griefs.",
+        "Grief administratif : Le grief demande à l’administration de revoir sa décision selon la méthode et le délai établis. La décision, les demandes et les motifs doivent être précisés. La suspension de l'exécution n'est requise que sur présentation d'un document.",
+        "Recours judiciaire : Le recours nécessite de préciser la décision, le droit, la qualité, l’intérêt, la compétence et le délai, le cas échéant. La possibilité d'appel de la décision précède l'examen de la question. Une demande judiciaire diffère d’une plainte administrative générale.",
+        "Constitution du dossier juridique : Le dossier est constitué à partir de faits datés, de documents originaux ou fiables, d'une règle appliquée, d'une analyse et d'un résultat. L'opinion juridique sépare les informations établies des hypothèses. Il faut mentionner les risques et les solutions possibles sans rien cacher qui contredit le résultat souhaité.",
+        "La légalité d’un acte administratif se contrôle par la compétence, la forme, la procédure, le motif, l’objet et le but. L’intérêt général ne répare pas l’incompétence.",
+        "Le recours administratif demande à l’administration de revoir sa décision ; l’action juridictionnelle dépend de la compétence, de la recevabilité, des délais et de la preuve.",
+        "Continuité, égalité et adaptabilité guident le service public. L’égalité compare des situations équivalentes selon un critère objectif."
+      ],
+      "sources": [
+        {
+          "label": "Code de procédures civiles, commerciales et administratives",
+          "url": "https://procedures.gov.mr/uploads/basejuridiques/202311230856-cpccafr%20mis%20%C3%A0%20jours%202021.pdf"
+        },
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://fonctionpublique.gov.mr/ar/techriye"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, assiette et déclarations de cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Service des branches de sécurité sociale — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-464-DU-4-SEPTEMBRE-1967.pdf"
+        },
+        {
+          "label": "Droit commercial général — OHADA",
+          "url": "https://www.ohada.org/droit-commercial-general/"
+        }
+      ]
+    },
+    {
+      "category": "Logique appliquée et arithmétique",
+      "title": "Fondamentaux de logique appliquée et d'arithmétique",
+      "bullets": [
+        "Ratio et répartition : Le montant est calculé en multipliant 80 000 par 6 %, soit 4 800. Le ratio est un exercice et ne représente pas une approbation d’un taux légal actuel.",
+        "Changement relatif : L'augmentation est de 1 000 et son pourcentage par rapport au montant initial est de 1 000 ÷ 5 000 = 20 %.",
+        "Règle de proportionnalité : le débit est de quatre fichiers par heure ; par conséquent, vingt fichiers prennent cinq heures.",
+        "Calcul de la durée : Quatre années complètes équivalent à 48 mois.",
+        "Table de lecture : 60 fichiers au total, 40 complets ; autrement dit, 40/60 = environ les deux tiers.",
+        "Conclusion conditionnelle : La règle fait de la signature une condition nécessaire et non suffisante ; le dossier est peut-être signé et encore incomplet.",
+        "Détecter la contradiction : La séquence apparente est contradictoire, les principes doivent donc être consultés avant de construire une conclusion juridique.",
+        "Moyenne arithmétique : Le total est de 60 réclamations et est divisé par trois jours, la moyenne est donc de 20.",
+        "Informations insuffisantes : Le produit de deux inconnues ne peut être calculé ; il est nécessaire de préciser le contenant et le ratio appliqué.",
+        "Priorisation : à court terme, un droit procédural pourrait devenir caduc ; par conséquent, il faut d’abord s’en assurer en documentant la raison de la priorisation.",
+        "Avant un pourcentage, identifiez sa base. Une hausse de 20 % suivie d’une baisse de 20 % ne ramène pas à la valeur initiale.",
+        "Une implication « si A alors B » n’autorise pas sa réciproque. Distinguez condition nécessaire, suffisante et exception.",
+        "Pour plusieurs périodes de cotisation, dressez un tableau travailleur-période-salaire-déclaration-correction-paiement avant toute totalisation."
+      ],
+      "sources": [
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, assiette et déclarations de cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Service des branches de sécurité sociale — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-464-DU-4-SEPTEMBRE-1967.pdf"
+        },
+        {
+          "label": "Droit commercial général — OHADA",
+          "url": "https://www.ohada.org/droit-commercial-general/"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "Annonce officielle du concours CNSS 2026",
+      "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+    },
+    {
+      "label": "Une référence officielle ou institutionnelle",
+      "url": "https://fonctionpublique.gov.mr/ar/techriye"
+    },
+    {
+      "label": "Présentation institutionnelle de la Caisse Nationale de sécurité sociale",
+      "url": "https://www.fonctionpublique.gov.mr/ar/node/47"
+    },
+    {
+      "label": "Code de procédures civiles, commerciales et administratives",
+      "url": "https://procedures.gov.mr/uploads/basejuridiques/202311230856-cpccafr%20mis%20%C3%A0%20jours%202021.pdf"
+    },
+    {
+      "label": "Une référence officielle ou institutionnelle",
+      "url": "https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=68212"
+    },
+    {
+      "label": "Procédures et services sociaux formels",
+      "url": "https://procedures.gov.mr/ar/procedures/categorie/50"
+    },
+    {
+      "label": "Une référence officielle ou institutionnelle",
+      "url": "https://www.fonctionpublique.gov.mr/sites/default/files/2023-10/%D9%85%D8%B4%D8%B1%D9%88%D8%B9%20%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%B1%D9%82%D9%85%202021%20%D9%80%20007.pdf"
+    },
+    {
+      "label": "Une référence officielle ou institutionnelle",
+      "url": "https://www.ohada.org/actes-uniformes/"
+    },
+    {
+      "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+      "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+    },
+    {
+      "label": "Affiliation, assiette et déclarations de cotisations — CNSS",
+      "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+    },
+    {
+      "label": "Service des branches de sécurité sociale — CNSS",
+      "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-464-DU-4-SEPTEMBRE-1967.pdf"
+    },
+    {
+      "label": "Droit commercial général — OHADA",
+      "url": "https://www.ohada.org/droit-commercial-general/"
+    }
+  ],
+  "updatedAt": {
+    "_seconds": 1792612987,
+    "_nanoseconds": 633000000
+  }
+}

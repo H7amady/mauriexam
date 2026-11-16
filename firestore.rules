@@ -46,6 +46,17 @@ service cloud.firestore {
           get(/databases/$(database)/documents/candidates/$(uid)).data.sessionGeneration;
     }
 
+    // Paid attempts require the exclusive-device candidate-session claims.
+    // A free trial is different: startTrial creates it server-side for an
+    // anonymous Auth owner, so that owner must be able to read/save/submit
+    // only the document explicitly stamped isTrial=true. This keeps the
+    // one-device protection intact for every normal Candidate attempt.
+    function canAccessOwnedAttempt(data) {
+      return isSignedIn() && data.candidateUid == request.auth.uid &&
+        (hasCurrentCandidateSession(request.auth.uid) ||
+          (isAnonymous() && data.get('isTrial', false) == true));
+    }
+
     // Story 3.1 (review-gate hardening): reads a candidate's own
     // activations/{trackId} data for use inside another collection's rule
     // (the attempts/{attemptId} create rule below). Firestore's rules
@@ -271,8 +282,7 @@ service cloud.firestore {
       // find/resume an in-progress Attempt on reload: Firestore validates a
       // `list`/query request against a rule like this by checking the
       // query's own constraints, not by reading data first.
-      allow read: if isAdmin() ||
-        (resource.data.candidateUid == request.auth.uid && hasCurrentCandidateSession(request.auth.uid));
+      allow read: if isAdmin() || canAccessOwnedAttempt(resource.data);
 
       // [FIXED] Was `if false` in the abandoned draft (see block comment
       // above). The owning Candidate may create their own Attempt directly.
@@ -311,8 +321,7 @@ service cloud.firestore {
       // Story 3.3's client-side scoring will need to write
       // `status`/`resultSummary`/`review` directly from the Candidate's own
       // session — that story reopens this rule when it needs to.
-      allow update: if hasCurrentCandidateSession(request.auth.uid) &&
-        resource.data.candidateUid == request.auth.uid &&
+      allow update: if canAccessOwnedAttempt(resource.data) &&
         resource.data.status == 'in_progress' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers']) &&
         request.resource.data.answers is map;
@@ -328,8 +337,7 @@ service cloud.firestore {
       // correctness). `answers` is deliberately excluded from
       // affectedKeys() here: a submit call never touches answers, so this
       // path can't be used to sneak in a late answer change alongside it.
-      allow update: if hasCurrentCandidateSession(request.auth.uid) &&
-        resource.data.candidateUid == request.auth.uid &&
+      allow update: if canAccessOwnedAttempt(resource.data) &&
         resource.data.status == 'in_progress' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'submittedAt', 'score']) &&
         request.resource.data.status == 'completed' &&

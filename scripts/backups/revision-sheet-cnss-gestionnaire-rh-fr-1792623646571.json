@@ -1,0 +1,550 @@
+{
+  "title": "Fiches de révision — Gestionnaire des ressources humaines — CNSS",
+  "subtitle": "Référence approfondie du gestionnaire RH : planification, recrutement, performance, paie, droit du travail et contrôle professionnel.",
+  "updatedLabel": "Version approfondie — octobre 2026",
+  "disclaimer": "Cet article est un matériel d’apprentissage et de révision ciblé basé sur la spécialité et les références du concours. Cela ne remplace pas la nécessité de lire intégralement les textes officiels et ne convertit pas les exemples de formation en nouvelles règles juridiques.",
+  "howToUse": [
+    "Étudiez chaque processus comme une chaîne : entrée, décision, document, contrôle et effet.",
+    "Reliez les outils RH aux objectifs et aux risques d’erreur ou de biais.",
+    "Dans les cas, séparez faits et impressions puis choisissez une action traçable.",
+    "Révisez les distinctions avant les QCM."
+  ],
+  "glossary": [
+    {
+      "term": "Planification de la main d'œuvre",
+      "definition": "Il relie les besoins futurs au nombre de travailleurs, à leurs compétences et au calendrier de leur disponibilité."
+    },
+    {
+      "term": "Analyse du poste",
+      "definition": "Définit les tâches, les responsabilités, les relations et les conditions de travail."
+    },
+    {
+      "term": "Description de l'emploi",
+      "definition": "Un document décrivant le but, les tâches, les autorités et les relations du poste."
+    },
+    {
+      "term": "Structure organisationnelle",
+      "definition": "Il clarifie la répartition des unités, des autorités et des lignes de supervision et de coordination."
+    },
+    {
+      "term": "Délégation de pouvoir",
+      "definition": "Transfère une autorité spécifique pour accomplir une tâche tout en maintenant la responsabilité administrative selon le système."
+    },
+    {
+      "term": "Indicateurs des ressources humaines",
+      "definition": "Transforme un objectif de gestion en une mesure interprétable et traçable."
+    },
+    {
+      "term": "Absence et turnover",
+      "definition": "Ils sont analysés selon la cause, l’unité, la période et l’effet, et non seulement comme une somme brute."
+    },
+    {
+      "term": "Système d'information des ressources humaines",
+      "definition": "Intègre les données, les procédures et les rapports des employés avec des pouvoirs et des contrôles de qualité."
+    },
+    {
+      "term": "Plan de recrutement",
+      "definition": "Déterminez le besoin, l’audience, les chaînes, le calendrier et les critères de mesure avant de faire de la publicité."
+    },
+    {
+      "term": "Égalité des chances",
+      "definition": "Applique l’application des normes liées au travail de manière cohérente et documentable."
+    },
+    {
+      "term": "Tri initial",
+      "definition": "Chaque dossier est comparé aux conditions annoncées avant de classer les candidats."
+    },
+    {
+      "term": "Entretien structuré",
+      "definition": "Des questions standardisées et des critères d'évaluation liés aux compétences sont utilisés."
+    },
+    {
+      "term": "Test de compétence",
+      "definition": "Mesure le comportement ou les connaissances nécessaires au travail de manière honnête et équitable."
+    },
+    {
+      "term": "Honnêteté et cohérence",
+      "definition": "La validité indique si le test mesure bien ce qu’il prétend mesurer ; la fidélité désigne la stabilité de la mesure."
+    },
+    {
+      "term": "Vérifier les références",
+      "definition": "Vérifie les informations professionnelles pertinentes avec approbation et une procédure disciplinée."
+    },
+    {
+      "term": "Intégration professionnelle",
+      "definition": "Régule l’accès des employés et leur compréhension du travail, des règles, des relations et des objectifs."
+    },
+    {
+      "term": "Gestion des performances",
+      "definition": "Un cycle continu d’objectifs, de suivi, de feedback, d’évaluation et de développement."
+    },
+    {
+      "term": "Objectif intelligent",
+      "definition": "Soyez spécifique, mesurable, réalisable, pertinent et limité dans le temps."
+    },
+    {
+      "term": "Erreur d'évaluation",
+      "definition": "L’évaluateur peut être influencé par la récence, l’effet de halo, l’indulgence ou la tendance centrale."
+    },
+    {
+      "term": "Analyse des besoins en formation",
+      "definition": "Identifie une lacune qui peut être comblée grâce à l’apprentissage aux niveaux de l’organisation, de la fonction et de l’individu."
+    },
+    {
+      "term": "Évaluation de la formation",
+      "definition": "Il mesure l’apprentissage, le transfert de comportement et les résultats, et non seulement la satisfaction des participants."
+    },
+    {
+      "term": "Chemin et succession",
+      "definition": "Prépare la relève sur les fonctions critiques en matière de normes, de capacités et de plans de développement."
+    },
+    {
+      "term": "Dossier de travailleur",
+      "definition": "Recueille les documents corrects et mis à jour selon leur finalité, leur validité et leur durée de conservation."
+    },
+    {
+      "term": "Composantes de la rémunération",
+      "definition": "Le salaire est construit à partir de droits et de retenues selon le contrat, le travail et les textes."
+    },
+    {
+      "term": "Contrôle des salaires",
+      "definition": "Rapprochement du contrat, des présences, des modifications, du bulletin, du paiement et des déclarations."
+    },
+    {
+      "term": "Déclaration sociale",
+      "definition": "Relie le travailleur, la période, la rémunération du sujet et les cotisations à des données cohérentes."
+    },
+    {
+      "term": "Congés et absences",
+      "definition": "L'absence est classée selon sa cause, son motif, sa durée et son effet selon les règles."
+    },
+    {
+      "term": "Mettre fin à la relation",
+      "definition": "Elle nécessite de préciser la cause, l'action, les droits, les documents et les déclarations nécessaires."
+    },
+    {
+      "term": "Contrat de travail",
+      "definition": "Elle repose sur un travail rémunéré sous autorité et surveillance dans des conditions légitimes."
+    },
+    {
+      "term": "Modification des conditions de travail",
+      "definition": "Il fait la distinction entre l'organisation du travail dans les limites de l'autorité et le changement fondamental qui nécessite soutien et action."
+    },
+    {
+      "term": "Mesures disciplinaires",
+      "definition": "Cela commence par l’identification des faits et des fondements, la mise à disposition de la défense, puis une décision documentée et proportionnée."
+    },
+    {
+      "term": "Santé et sécurité au travail",
+      "definition": "Cela commence par l’identification, l’évaluation, le contrôle, la formation et le suivi des risques."
+    },
+    {
+      "term": "Abonnement social",
+      "definition": "Elle est calculée à partir de l'assiette, du taux et de la période selon les règles d'immatriculation et de déclaration."
+    },
+    {
+      "term": "Avantages sociaux",
+      "definition": "Les avantages sont associés à des risques, des conditions, des dossiers de preuves et des procédures spécifiques."
+    },
+    {
+      "term": "Secret professionnel",
+      "definition": "L'accès et l'utilisation sont limités à l'objet, à la validité et à la nécessité professionnelle."
+    },
+    {
+      "term": "Conflit d'intérêt",
+      "definition": "Il survient lorsqu'un intérêt privé peut influencer ou sembler influencer l'exercice d'une fonction."
+    },
+    {
+      "term": "Grief",
+      "definition": "Fournit un canal informé et impartial, des délais raisonnables et une protection contre les représailles."
+    },
+    {
+      "term": "Négociation sociale",
+      "definition": "Examine les intérêts et les choix dans le cadre de la loi et de la représentation appropriée."
+    },
+    {
+      "term": "Protection des données",
+      "definition": "Elle repose sur une finalité légitime, un minimum d’exactitude, de sécurité et une durée de conservation appropriée."
+    },
+    {
+      "term": "Neutralité et équité",
+      "definition": "Ils appliquent la même règle à des cas similaires, en tenant compte des différences pertinentes."
+    }
+  ],
+  "distinctionCards": [
+    {
+      "pair": "Analyse du poste/évaluation des performances",
+      "rule": "L'analyse du poste étudie le poste et ses exigences ; l'évaluation du rendement examine les réalisations de l'occupant sur une période donnée.",
+      "example": "L’analyse des tâches ne doit pas être transformée en un préjugé de la part de l’employé."
+    },
+    {
+      "pair": "Description du poste/spécifications de l'occupant",
+      "rule": "La description montre l'action et les pouvoirs ; le cahier des charges indique les connaissances et compétences requises.",
+      "example": "La tâche est liée à l'emploi et la qualification à la personne qui l'occupe."
+    },
+    {
+      "pair": "Polarisation/sélection",
+      "rule": "La polarisation attire des personnes qualifiées ; la sélection les compare aux critères du poste.",
+      "example": "Le succès de l’annonce ne signifie pas que la décision d’embauche est devenue automatique."
+    },
+    {
+      "pair": "Honnêteté/cohérence",
+      "rule": "Honnêteté : mesure-t-il ce qui est requis ? Fiabilité : donne-t-il une mesure cohérente ?",
+      "example": "Le test de mémorisation peut s'avérer valable, mais il n'est pas valable pour mesurer la résolution de conflits."
+    },
+    {
+      "pair": "Configuration/traitement des dysfonctionnements du système",
+      "rule": "La formation comble un manque de connaissances ou de compétences ; cela ne compense ni le manque de pouvoirs, ni d'équipements, ni l'ambiguïté de la procédure.",
+      "example": "Les pannes du système ne peuvent pas être résolues uniquement par le recyclage des utilisateurs."
+    },
+    {
+      "pair": "Gestion des performances/évaluation annuelle",
+      "rule": "La gestion est un cycle d'objectifs, de suivi et de développement ; l'évaluation est une étape dans le cours.",
+      "example": "Le résultat annuel ne devrait pas surprendre."
+    },
+    {
+      "pair": "Rémunération brute/sujet/nette",
+      "rule": "Total Total des créances ; le sujet est déterminé par les règles de participation ; net après déductions.",
+      "example": "Il n'est pas permis de déduire le récipient uniquement du filet."
+    },
+    {
+      "pair": "Absence motivée/injustifiée",
+      "rule": "La classification suit la cause, la raison, la durée et la procédure, et non une simple absence.",
+      "example": "Une attestation acceptée modifie l'effet de l'absence selon les règles."
+    },
+    {
+      "pair": "Confidentialité/dissimulation de violation",
+      "rule": "La confidentialité protège les informations des personnes non autorisées ; n’empêchez pas le signalement régulier d’une violation.",
+      "example": "Le défaut est signalé par le canal approprié sans publication du fichier."
+    },
+    {
+      "pair": "Égalité/équité",
+      "rule": "L'égalité applique une norme ; l'équité prend en compte les différences fondamentales pertinentes.",
+      "example": "Faciliter un projet pour des personnes handicapées n’est pas considéré comme du favoritisme."
+    },
+    {
+      "pair": "Délégation/abandon de responsabilité",
+      "rule": "La délégation accorde une autorité spécifique avec suivi ; cela n'efface pas la responsabilité du commissaire au sein du système.",
+      "example": "Le champ d'application, le plafond et la durée doivent être précisés."
+    },
+    {
+      "pair": "Plainte/Enquête/Résolution",
+      "rule": "La plainte est une allégation ; l'enquête recueille et examine les faits ; la décision applique la règle après l'audience.",
+      "example": "Ne traitez pas la plainte comme une condamnation toute faite."
+    },
+    {
+      "pair": "Analyse de poste / évaluation de poste",
+      "rule": "L’analyse décrit le travail ; l’évaluation mesure sa valeur relative pour la classification.",
+      "example": "Décrire précède comparer."
+    },
+    {
+      "pair": "Sourcing / sélection",
+      "rule": "Le sourcing attire ; la sélection choisit selon des critères.",
+      "example": "Une large diffusion ne corrige pas un test biaisé."
+    },
+    {
+      "pair": "Performance / potentiel",
+      "rule": "La performance concerne le poste actuel ; le potentiel estime l’aptitude future.",
+      "example": "Le meilleur expert n’est pas automatiquement le meilleur manager."
+    },
+    {
+      "pair": "Salaire brut / net",
+      "rule": "Le brut précède les retenues ; le net est versé après retenues régulières.",
+      "example": "Une retenue ne change pas le brut enregistré."
+    },
+    {
+      "pair": "Confidentialité / protection des données",
+      "rule": "La confidentialité limite la divulgation ; la protection couvre tout le cycle de vie.",
+      "example": "Des données excessives restent problématiques même non divulguées."
+    },
+    {
+      "pair": "Faute / insuffisance professionnelle",
+      "rule": "La faute est un comportement imputable ; l’insuffisance peut aussi venir des objectifs, moyens ou compétences.",
+      "example": "Diagnostiquer avant de sanctionner."
+    }
+  ],
+  "writtenPrompts": [],
+  "interviewQuestions": [],
+  "sections": [
+    {
+      "category": "Planification et organisation des ressources humaines",
+      "title": "Bases de la planification et de l'organisation des ressources humaines",
+      "bullets": [
+        "Planification de la main-d'œuvre : relie les besoins futurs au nombre de travailleurs, à leurs compétences et au moment de leur disponibilité. Cela commence par les objectifs et la charge de travail de l'organisation. L'offre interne est comparée au besoin attendu.",
+        "Analyse du poste : définit les tâches, les responsabilités, les relations et les conditions pour pourvoir le poste. Produit une description de poste et des spécifications pour les occupants du poste. Mis à jour lorsque le travail change.",
+        "Description du poste : un document qui décrit le but, les tâches, les autorités et les relations du poste. Aide à la sélection et à l’évaluation. Il ne doit pas contenir de termes discriminatoires injustifiés.",
+        "Structure organisationnelle : montre la répartition des unités, des autorités et des lignes de supervision et de coordination. Il faut que ce soit au service des opérations, et non l'inverse. L’étendue de la supervision affecte le suivi.",
+        "Délégation de pouvoir : transfère une autorité spécifique pour accomplir une tâche tout en maintenant la responsabilité administrative selon le système. A besoin de limites et de ressources claires. Le résultat est surveillé sans intervention détaillée constante.",
+        "Indicateurs de ressources humaines : Transformez un objectif de gestion en une mesure interprétable et traçable. Vous devez définir le numérateur, le dénominateur et l'intervalle. L'analyse combine plus d'un indicateur.",
+        "Absences et turnover : analysés par cause, unité, période et impact, et non seulement comme un total brut. Une augmentation peut révéler un problème d’organisation. La confidentialité doit être respectée lors de l’analyse.",
+        "Système d'information sur les ressources humaines : intègre les données, les procédures et les rapports sur les employés avec des pouvoirs et des contrôles de qualité. Un enregistrement uniforme réduit les incohérences. Les sauvegardes et l'historique des transactions sont importants.",
+        "La planification part de l’activité et des compétences requises, inventorie l’existant, mesure l’écart puis arbitre recrutement, formation ou mobilité.",
+        "La fiche de poste décrit finalité, tâches, relations et exigences ; le référentiel de compétences précise savoirs, aptitudes, comportements et niveaux.",
+        "L’organigramme répartit la responsabilité, la procédure ordonne l’exécution et la matrice d’habilitation distingue proposition, validation, exécution et contrôle."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?ID=200AV0"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Recrutement, sélection et intégration",
+      "title": "Bases du recrutement, de la sélection et de l'inclusion",
+      "bullets": [
+        "Plan de recrutement : détermine le besoin, l'audience, les chaînes, le calendrier et les critères de mesure avant la publicité. Diversifiez les canaux pour élargir la portée. Les conditions d'emploi sont examinées avant l'affichage.",
+        "Égalité des chances : exige l'application des normes liées à l'emploi de manière cohérente et documentée. Des aménagements raisonnables peuvent être nécessaires. Les effets indirects des conditions sont examinés.",
+        "Sélection préliminaire : Chaque dossier est comparé aux conditions énoncées avant de classer les candidats. Preuve des raisons d’acceptation et de rejet. Aucune condition n'est ajoutée après avoir vu les noms.",
+        "Entretien structuré : Il utilise des questions standardisées et des critères d'évaluation liés aux compétences. Réduit l'impact de la première impression. Les preuves sont écrites avant la discussion de groupe.",
+        "Test d'aptitude : mesure le comportement ou les connaissances nécessaires au travail de manière honnête et équitable. Le résultat est lié à l'analyse du poste. Le matériel de test et sa confidentialité sont protégés.",
+        "Validité et fiabilité : la validité concerne ce que mesure le test, et la fiabilité concerne la cohérence de la mesure. La mesure peut être cohérente mais pas fidèle à l'objectif recherché. Les conditions d'application doivent être standardisées.",
+        "Vérification des références : vérifie les informations professionnelles pertinentes avec approbation et une procédure disciplinée. Des questions précises sont posées, pas des rumeurs. Documentez la réponse et sa source.",
+        "Intégration professionnelle : régule l'entrée et la compréhension du travail, des règles, des relations et des objectifs de l'employé. Comprend un plan pour les premiers jours et semaines. Un responsable du suivi et du feedback est nommé.",
+        "Le sourcing constitue un vivier ; la sélection compare les candidats à des critères annoncés. Les confondre réduit la transparence.",
+        "L’entretien structuré utilise mêmes questions et mêmes critères, avec preuves notées ; il réduit l’effet de première impression.",
+        "L’intégration continue après le contrat : accueil, rôle, moyens, formation initiale, objectifs et suivi."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?ID=200AV0"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Performance, formation et parcours professionnel",
+      "title": "Les bases de la performance, de la formation et du parcours professionnel",
+      "bullets": [
+        "Gestion des performances : un cycle continu d'objectifs, de suivi, de retour d'information, d'évaluation et de développement. Les objectifs sont liés au poste. L’entretien distingue la performance de la personne.",
+        "Objectif SMART : spécifique, mesurable, réalisable, pertinent et limité dans le temps. Il précise le niveau de résultat attendu et l’échéance. Il est révisé lorsque les circonstances changent sensiblement.",
+        "Erreur d'évaluation : L'évaluateur peut être influencé par la nouveauté, l'aura, la permissivité ou une tendance à la médiocrité. La formation et l’étalonnage réduisent l’impact. Il faut s’appuyer sur les faits de toute la période.",
+        "Analyse des besoins en formation : identifie une lacune qui peut être comblée grâce à l'apprentissage aux niveaux de l'organisation, du poste et de l'individu. La formation ne résout pas le manque de moyens ni l’ambiguïté de la procédure. Définit un résultat d’apprentissage mesurable.",
+        "Évaluation de la formation : mesure l'apprentissage, le transfert de comportement et les résultats, et non seulement la satisfaction des participants. La ligne de base aide à la mesure. Les indicateurs sont liés à l'objectif de formation.",
+        "Parcours et succession : prépare à remplir des rôles critiques en termes de normes, de capacités et de plans de développement. Cela ne signifie pas une promesse automatique de promotion. Réduit le risque de perte de connaissances.",
+        "Un objectif de performance est précis, mesurable, lié au poste et daté ; l’évaluation sépare résultats, comportements et contexte.",
+        "L’analyse du besoin compare compétence requise et acquise ; la formation ne corrige pas automatiquement un manque de moyens ou une procédure défaillante.",
+        "L’évaluation de formation va de la satisfaction à l’apprentissage, au transfert puis à l’impact ; présence et satisfaction ne prouvent pas le changement."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?ID=200AV0"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Gestion des salariés, des salaires et des déclarations",
+      "title": "Bases de la gestion des salariés, salaires et déclarations",
+      "bullets": [
+        "Le dossier du travailleur : Il rassemble les documents corrects et mis à jour selon leur finalité, leur validité et leur durée de conservation. L'erreur est corrigée tandis que l'effet de la modification est préservé. Seuls ceux qui en ont besoin professionnellement peuvent le voir.",
+        "Composantes du salaire : Le salaire est construit à partir de droits et de retenues selon le contrat, le travail et les textes. Il est nécessaire d'indiquer les montants brut, sujet et net. Les variables sont examinées avant la clôture.",
+        "Contrôle des salaires : conformité du contrat, présence, modifications, divulgation, paiement et déclaration. Il est important de séparer la préparation, la validation et le rapprochement. Les différences sont traitées avant la publication.",
+        "Déclaration sociale : relie le travailleur, la période, le salaire et les cotisations avec des données cohérentes. La compatibilité avec les salaires est un critère de base. Les pénuries peuvent compromettre les droits et le respect des règles.",
+        "Congés et absences : L'absence est classée selon sa cause, son motif, sa durée et son effet selon les règles. Faites la différence entre justifié et injustifié. La décision est communiquée et documentée.",
+        "Mettre fin à la relation : nécessite de préciser le motif, la procédure, les droits, les documents et les déclarations nécessaires. Le règlement final est examiné de manière indépendante. Les documents du travailleur sont protégés après le départ.",
+        "Le dossier salarié exige identifiant unique, pièces datées et droits d’accès ; toute modification de salaire ou statut doit être traçable.",
+        "Le contrôle de paie sépare données fixes, variables, retenues et net, puis rapproche paie, déclaration et virement.",
+        "Affiliation, immatriculation, déclaration et paiement sont distincts ; la réussite de l’un ne prouve pas les autres."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Le texte officiel régissant la cagnotte d'affiliation et d'cotisation — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Droit du travail, protection sociale et santé-sécurité au travail",
+      "title": "Fondements du droit du travail, protection et sécurité",
+      "bullets": [
+        "Contrat de travail : Il repose sur un travail rémunéré sous autorité et surveillance dans des conditions légitimes. Ce qui compte, c'est la réalité de la relation, pas seulement son titre. Indiquez le poste, le salaire et la durée si nécessaire.",
+        "Modification des conditions de travail : fait la distinction entre l'organisation du travail dans les limites de l'autorité et un changement fondamental qui nécessite un soutien et une action. Les effets et la nécessité du changement sont étudiés. Informe clairement le travailleur.",
+        "Procédure disciplinaire : elle commence par l'identification des faits et des fondements, la mise à disposition de la défense, puis une décision proportionnée et documentée. Sépare l’enquête de la rumeur. L'égalité sera observée dans des cas similaires.",
+        "Santé et sécurité au travail : Cela commence par l’identification, l’évaluation, le contrôle, la formation et le suivi des dangers. La priorité est d’éliminer ou de réduire le risque. Enregistre les quasi-accidents d’apprentissage.",
+        "Cotisation sociale : Elle est calculée à partir d'une assiette, d'un taux et d'une durée selon les règles d'inscription et de déclaration. L’examen porte sur l’alignement de l’identité et de la rémunération. La régularité protège le droit du travailleur.",
+        "Avantages sociaux : les avantages sont liés à des risques, des conditions, des dossiers de preuve et des procédures spécifiques. La précision de votre parcours professionnel est importante. Le croyant doit être guidé sans promesse en dehors du texte.",
+        "Le contrat de travail combine travail, rémunération et subordination ; ses obligations couvrent prestation, salaire, droits et prévention.",
+        "La prévention identifie, évalue et maîtrise le risque, forme, signale et enquête ; l’équipement individuel ne remplace pas toujours la suppression du danger.",
+        "La discipline exige faits établis, règle connue, audition et proportion ; l’irritation hiérarchique n’est pas une preuve."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Loi mauritanienne du travail et ses amendements — NATLEX/OIT",
+          "url": "https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=117691"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    },
+    {
+      "category": "Relations professionnelles, éthique et données",
+      "title": "Fondamentaux des relations professionnelles, de l'éthique et des données",
+      "bullets": [
+        "Secret professionnel : l'accès et l'utilisation sont limités à la finalité, à l'autorité et à la nécessité professionnelle. Elle se poursuit après la mobilité ou le départ du salarié. Le partage interne n’est pas automatiquement autorisé.",
+        "Conflit d'intérêts : survient lorsqu'un intérêt privé peut influencer ou sembler influencer l'exercice d'une fonction. La divulgation et la réattribution de la décision peuvent permettre de réduire le risque. La bonne foi seule ne suffit pas.",
+        "Grief : fournit un canal informé et impartial, des délais raisonnables et une protection contre les représailles. Réception et résultat des documents. Cela n’empêche pas un règlement équitable.",
+        "Négociation sociale : examine les intérêts et les choix dans le cadre de la loi et de la représentation appropriée. Se préparer avec des données renforce le dialogue. Le procès-verbal consigne les points d’accord et de désaccord.",
+        "Protection des données : fondée sur une finalité légitime, un minimum d'exactitude, de sécurité et une durée de conservation appropriée. Les pouvoirs sont déterminés par le rôle. La violation doit être signalée et corrigée.",
+        "Neutralité et équité : Ils appliquent la même règle à des cas similaires, en tenant compte des différences pertinentes. Documentez la raison de l’exception. L'équité ne signifie pas toujours un résultat identique.",
+        "La confidentialité limite qui consulte et pourquoi ; la protection ajoute minimisation, exactitude, sécurité et durée de conservation.",
+        "Une réclamation exige canal sûr, traçabilité, impartialité, non-représailles et décision motivée ; elle ne revient pas automatiquement au supérieur contesté.",
+        "Le biais peut entrer dans l’annonce, le tri, l’entretien ou l’évaluation ; critères préalables, pluralité et audit le réduisent."
+      ],
+      "sources": [
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+        },
+        {
+          "label": "Une référence officielle ou institutionnelle pour l'axe",
+          "url": "https://cnc.gov.mr/VisAvis.aspx?ID=200AV0"
+        },
+        {
+          "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+          "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+        },
+        {
+          "label": "Affiliation, déclarations et cotisations — CNSS",
+          "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+        },
+        {
+          "label": "Finances publiques et lois de finances — Ministère des Finances",
+          "url": "https://finances.gov.mr/fr/Lois"
+        },
+        {
+          "label": "Protection sociale — Organisation internationale du Travail",
+          "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "Annonce officielle du concours CNSS 2026",
+      "url": "https://cnc.gov.mr/VisAvis.aspx?av=236AV0"
+    },
+    {
+      "label": "Une référence officielle ou institutionnelle",
+      "url": "https://cnc.gov.mr/VisAvis.aspx?ID=200AV0"
+    },
+    {
+      "label": "Le texte officiel régissant la cagnotte d'affiliation et d'cotisation — CNSS",
+      "url": "https://cnss.mr/wp-content/uploads/2020/12/ARRETE-N-116-DU-17-SEPTEMBRE-1974.pdf"
+    },
+    {
+      "label": "Loi mauritanienne du travail et ses amendements — NATLEX/OIT",
+      "url": "https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=117691"
+    },
+    {
+      "label": "Code du travail mauritanien — Ministère de la Fonction publique et du Travail",
+      "url": "https://www.fonctionpublique.gov.mr/index.php/fr/node/1036"
+    },
+    {
+      "label": "Finances publiques et lois de finances — Ministère des Finances",
+      "url": "https://finances.gov.mr/fr/Lois"
+    },
+    {
+      "label": "Protection sociale — Organisation internationale du Travail",
+      "url": "https://www.ilo.org/topics-and-sectors/social-protection"
+    }
+  ],
+  "updatedAt": {
+    "_seconds": 1792612908,
+    "_nanoseconds": 459000000
+  }
+}
