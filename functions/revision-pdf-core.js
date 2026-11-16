@@ -120,7 +120,7 @@ function millis(value) {
 
 export function isActiveActivation(activation, nowMillis) {
   if (activation?.status !== 'active') return false;
-  const expiresAt = millis(activation.expiresAt);
+  const expiresAt = millis(activation.accessWindowEnd ?? activation.expiresAt);
   return expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > nowMillis);
 }
 
