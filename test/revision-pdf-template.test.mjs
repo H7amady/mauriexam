@@ -63,4 +63,5 @@ test('contains print-safe A4 pagination, fixed watermark, header and footer', ()
   assert.match(html, /break-inside:\s*avoid/);
   assert.match(html, /class="page-header"/);
   assert.match(html, /class="page-footer"/);
+  assert.doesNotMatch(html, /counter\(page\)/);
 });

@@ -78,12 +78,11 @@ dt { font-weight: 800; color: #0f4fa8; } dd { margin-inline-start: 0; margin-bot
 .watermark { position: fixed; inset: 38% -15%; z-index: -1; transform: rotate(-30deg); text-align: center; font-size: 30pt; color: rgba(20,95,190,.075); font-weight: 800; }
 .page-header { position: fixed; top: -14mm; inset-inline: 0; color: #4b6380; font-size: 8.5pt; border-bottom: 1px solid #dce5f1; }
 .page-footer { position: fixed; bottom: -12mm; inset-inline: 0; color: #4b6380; font-size: 8.5pt; text-align: center; }
-.page-footer .page-number::after { content: counter(page); }
 </style></head>
 <body>
 <div class="watermark">${escapeHtml(phone)} · MauriExam</div>
 <header class="page-header">MauriExam · ${escapeHtml(trackName)}</header>
-<footer class="page-footer">${t.page} <span class="page-number"></span> · ${escapeHtml(phone)}</footer>
+<footer class="page-footer">${escapeHtml(phone)}</footer>
 <main>
   <section class="cover"><div class="brand">MauriExam</div><p>${t.personalized}</p><h1>${escapeHtml(sheet.title)}</h1>
   ${sheet.subtitle ? `<p class="track">${escapeHtml(sheet.subtitle)}</p>` : ''}<p class="track">${escapeHtml(trackName)}</p>

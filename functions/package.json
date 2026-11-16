@@ -10,7 +10,14 @@
     "deploy": "firebase deploy --only functions"
   },
   "dependencies": {
+    "@fontsource/noto-sans": "5.3.0",
+    "@fontsource/noto-sans-arabic": "5.3.0",
+    "@sparticuz/chromium": "153.0.0",
     "firebase-admin": "^14.5.0",
-    "firebase-functions": "^7.4.0"
+    "firebase-functions": "^7.4.0",
+    "puppeteer-core": "25.17.0"
+  },
+  "devDependencies": {
+    "pdf-parse": "2.4.5"
   }
 }
