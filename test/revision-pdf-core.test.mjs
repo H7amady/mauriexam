@@ -77,7 +77,7 @@ test('content versions are canonical and renderer-sensitive', () => {
   assert.match(v1, /^[a-f0-9]{64}$/);
   assert.equal(v1, revisionContentVersion(reordered, RENDERER_VERSION));
   assert.notEqual(v1, revisionContentVersion({ ...arSheet, title: 'نسخة جديدة' }, RENDERER_VERSION));
-  assert.notEqual(v1, revisionContentVersion(arSheet, 'revision-pdf-v2'));
+  assert.notEqual(v1, revisionContentVersion(arSheet, 'revision-pdf-v3'));
 });
 
 test('artifact ids and paths are isolated and filenames remain safe', () => {

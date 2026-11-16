@@ -10,12 +10,28 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT = path.join(ROOT, 'output', 'pdf');
 const PILOTS = [
   {
+    input: 'scratchpad/cnss-references/output/cnss-cadre-economique.json',
+    output: 'cnss-cadre-economique-ar.pdf', language: 'ar', trackName: 'إطار اقتصادي — CNSS',
+  },
+  {
+    input: 'scratchpad/cnss-references/output/cnss-cadre-economique-fr.json',
+    output: 'cnss-cadre-economique-fr.pdf', language: 'fr', trackName: 'Cadre économiste — CNSS',
+  },
+  {
+    input: 'scratchpad/cnss-references/output/cnss-cadre-juridique.json',
+    output: 'cnss-cadre-juridique-ar.pdf', language: 'ar', trackName: 'إطار قانوني — CNSS',
+  },
+  {
+    input: 'scratchpad/cnss-references/output/cnss-cadre-juridique-fr.json',
+    output: 'cnss-cadre-juridique-fr.pdf', language: 'fr', trackName: 'Cadre juriste — CNSS',
+  },
+  {
     input: 'scratchpad/cnss-references/output/cnss-gestionnaire-rh.json',
-    output: 'cnss-gestionnaire-rh-pilot-ar.pdf', language: 'ar', trackName: 'مسير موارد بشرية — CNSS',
+    output: 'cnss-gestionnaire-rh-ar.pdf', language: 'ar', trackName: 'مسير موارد بشرية — CNSS',
   },
   {
     input: 'scratchpad/cnss-references/output/cnss-gestionnaire-rh-fr.json',
-    output: 'cnss-gestionnaire-rh-pilot-fr.pdf', language: 'fr', trackName: 'Gestionnaire RH — CNSS',
+    output: 'cnss-gestionnaire-rh-fr.pdf', language: 'fr', trackName: 'Gestionnaire RH — CNSS',
   },
 ];
 

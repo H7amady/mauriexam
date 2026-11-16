@@ -24,6 +24,9 @@ test('builds localized RTL Arabic and LTR French documents', () => {
   assert.match(ar, /<html lang="ar" dir="rtl">/);
   assert.match(ar, /ورقة المراجعة/);
   assert.match(ar, /31794724/);
+  assert.match(ar, /نوفمبر 2026/);
+  assert.match(ar, /فهرس المحتوى/);
+  assert.match(ar, /القانون/);
   assert.match(ar, /قاموس أساسي/);
   assert.match(ar, /الاشتراك \/ الانتساب/);
   assert.match(ar, /حرر مذكرة/);
@@ -34,6 +37,7 @@ test('builds localized RTL Arabic and LTR French documents', () => {
   assert.match(fr, /<html lang="fr" dir="ltr">/);
   assert.match(fr, /Guide personnalisé/);
   assert.match(fr, /Glossaire essentiel/);
+  assert.match(fr, /Sommaire/);
 });
 
 test('escapes hostile content in every interpolated field', () => {
@@ -52,16 +56,16 @@ test('escapes hostile content in every interpolated field', () => {
   assert.doesNotMatch(html, /<script>|<img|<style>body/);
   assert.doesNotMatch(html, /<img[^>]+onerror=/i);
   assert.match(html, /&lt;script&gt;/);
-  assert.equal((html.match(/<a /g) ?? []).length, 2);
+  assert.equal((html.match(/<a /g) ?? []).length, 5);
 });
 
-test('contains print-safe A4 pagination, fixed watermark, header and footer', () => {
+test('contains print-safe A4 pagination, watermark and table of contents', () => {
   const html = buildRevisionPdfHtml({ sheet: base, trackName: 'مسار', language: 'ar', phone: '31794724', generatedLabel: 'اليوم' });
   assert.match(html, /@page\s*\{[^}]*size:\s*A4/is);
   assert.match(html, /class="watermark"/);
   assert.match(html, /position:\s*fixed/);
   assert.match(html, /break-inside:\s*avoid/);
-  assert.match(html, /class="page-header"/);
-  assert.match(html, /class="page-footer"/);
   assert.doesNotMatch(html, /counter\(page\)/);
+  assert.doesNotMatch(html, /class="page-footer"/);
+  assert.match(html, /class="card toc"/);
 });

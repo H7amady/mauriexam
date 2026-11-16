@@ -25,6 +25,7 @@ const COPY = {
     written: 'تمارين كتابية', interview: 'أسئلة مقابلة', outline: 'عناصر الإجابة',
     criteria: 'معايير الإجابة', mistakes: 'أخطاء شائعة', sources: 'المصادر',
     notice: 'هذه النسخة مخصصة لصاحب الحساب. يمنع إعادة بيعها أو نشرها.', page: 'الصفحة',
+    contents: 'فهرس المحتوى', edition: 'نسخة المحتوى',
   },
   fr: {
     personalized: 'Guide personnalisé', generated: 'Date de génération', owner: 'Réservé au compte',
@@ -32,6 +33,7 @@ const COPY = {
     written: 'Exercices écrits', interview: "Questions d’entretien", outline: 'Éléments de réponse',
     criteria: 'Critères de réponse', mistakes: 'Erreurs fréquentes', sources: 'Sources',
     notice: 'Cette copie est personnelle. Sa revente ou sa diffusion est interdite.', page: 'Page',
+    contents: 'Sommaire', edition: 'Version du contenu',
   },
 };
 
@@ -39,8 +41,8 @@ export function buildRevisionPdfHtml({ sheet, trackName, language, phone, genera
   const lang = language === 'fr' ? 'fr' : 'ar';
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const t = COPY[lang];
-  const sectionHtml = sheet.sections.map((section) => `
-    <section class="card content-section">
+  const sectionHtml = sheet.sections.map((section, index) => `
+    <section class="card content-section" id="section-${index + 1}">
       <h2>${escapeHtml(section.title || section.category)}</h2>
       ${section.title ? `<p class="eyebrow">${escapeHtml(section.category)}</p>` : ''}
       ${list(section.bullets)}
@@ -58,6 +60,17 @@ export function buildRevisionPdfHtml({ sheet, trackName, language, phone, genera
   const interviewHtml = sheet.interviewQuestions?.length ? `<section class="card"><h2>${t.interview}</h2>${sheet.interviewQuestions.map((item) => (
     `<article class="avoid"><h3>${escapeHtml(item.question)}</h3><strong>${t.criteria}</strong>${list(item.criteria)}${item.commonMistakes?.length ? `<strong>${t.mistakes}</strong>${list(item.commonMistakes)}` : ''}</article>`
   )).join('')}</section>` : '';
+  const tocItems = [
+    ...(sheet.glossary?.length ? [{ href: '#glossary', label: t.glossary }] : []),
+    ...(sheet.distinctionCards?.length ? [{ href: '#distinctions', label: t.distinctions }] : []),
+    ...sheet.sections.map((section, index) => ({
+      href: `#section-${index + 1}`,
+      label: section.title || section.category,
+    })),
+  ];
+  const tocHtml = `<nav class="card toc"><h2>${t.contents}</h2><ol>${tocItems.map((item) => (
+    `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`
+  )).join('')}</ol></nav>`;
 
   return `<!doctype html>
 <html lang="${lang}" dir="${dir}">
@@ -74,21 +87,20 @@ h3 { font-size: 12.5pt; } ul { padding-inline-start: 7mm; } li { margin: 1.2mm 0
 .notice { background: #fff5d9; border: 1px solid #edcf79; padding: 4mm; border-radius: 3mm; }
 .card { margin: 0 0 7mm; padding: 5mm; border: 1px solid #d7e1ef; border-radius: 3mm; break-inside: avoid; background: #fff; }
 .content-section { break-inside: auto; }.avoid, dl, .sources li { break-inside: avoid; }.eyebrow { color: #59708d; font-weight: 700; }
+.toc { break-after: page; }.toc ol { columns: 2; column-gap: 12mm; }.toc li { break-inside: avoid; margin-bottom: 2mm; }.toc a { text-decoration: none; }
 dt { font-weight: 800; color: #0f4fa8; } dd { margin-inline-start: 0; margin-bottom: 3mm; }.example { color: #425c78; }
 .watermark { position: fixed; inset: 38% -15%; z-index: -1; transform: rotate(-30deg); text-align: center; font-size: 30pt; color: rgba(20,95,190,.075); font-weight: 800; }
-.page-header { position: fixed; top: -14mm; inset-inline: 0; color: #4b6380; font-size: 8.5pt; border-bottom: 1px solid #dce5f1; }
-.page-footer { position: fixed; bottom: -12mm; inset-inline: 0; color: #4b6380; font-size: 8.5pt; text-align: center; }
 </style></head>
 <body>
 <div class="watermark">${escapeHtml(phone)} · MauriExam</div>
-<header class="page-header">MauriExam · ${escapeHtml(trackName)}</header>
-<footer class="page-footer">${escapeHtml(phone)}</footer>
 <main>
   <section class="cover"><div class="brand">MauriExam</div><p>${t.personalized}</p><h1>${escapeHtml(sheet.title)}</h1>
   ${sheet.subtitle ? `<p class="track">${escapeHtml(sheet.subtitle)}</p>` : ''}<p class="track">${escapeHtml(trackName)}</p>
   <div class="meta"><p><strong>${t.owner}:</strong> ${escapeHtml(phone)}</p><p><strong>${t.generated}:</strong> ${escapeHtml(generatedLabel)}</p>
+  ${sheet.updatedLabel ? `<p><strong>${t.edition}:</strong> ${escapeHtml(sheet.updatedLabel)}</p>` : ''}
   <p class="notice">${escapeHtml(sheet.disclaimer || t.notice)}</p></div></section>
+  ${tocHtml}
   ${sheet.howToUse?.length ? `<section class="card"><h2>${t.usage}</h2>${list(sheet.howToUse)}</section>` : ''}
-  ${glossaryHtml}${distinctionHtml}${sectionHtml}${writtenHtml}${interviewHtml}${sources(sheet.sources, t.sources)}
+  ${glossaryHtml ? `<div id="glossary">${glossaryHtml}</div>` : ''}${distinctionHtml ? `<div id="distinctions">${distinctionHtml}</div>` : ''}${sectionHtml}${writtenHtml}${interviewHtml}${sources(sheet.sources, t.sources)}
 </main></body></html>`;
 }

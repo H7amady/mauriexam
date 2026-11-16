@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export const RENDERER_VERSION = 'revision-pdf-v1';
+export const RENDERER_VERSION = 'revision-pdf-v2';
 
 const FORBIDDEN_KEYS = new Set(['questions', 'correctAnswers', 'options', 'answerKey']);
 
