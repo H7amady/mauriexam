@@ -1,0 +1,15 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Personalized revision PDFs are delivered only by short-lived signed
+    // URLs created after server-side subscription/session authorization.
+    match /revision-pdfs/{allPaths=**} {
+      allow read, list, create, update, delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

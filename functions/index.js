@@ -18,6 +18,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
 import { randomInt } from 'node:crypto';
 import { drawQuestions, DrawError } from './exam-draw.js';
 import { provisionCandidateAccount } from './candidate-provisioning.js';
@@ -26,6 +27,9 @@ import {
   createClaimCandidateSession,
   createResetCandidateSession,
 } from './candidate-session.js';
+import { createRevisionPdfService } from './revision-pdf-service.js';
+import { buildRevisionPdfHtml } from './revision-pdf-template.js';
+import { renderRevisionPdf } from './revision-pdf-renderer.js';
 
 initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'mauriexam' });
 
@@ -86,6 +90,79 @@ export const checkCandidateSession = onCall((request) => (
 export const resetCandidateSession = onCall((request) => (
   createResetCandidateSession(candidateSessionDependencies())(request)
 ));
+
+function revisionPdfDependencies() {
+  const db = getFirestore();
+  const bucket = getStorage().bucket();
+  const artifacts = db.collection('revisionPdfArtifacts');
+  const loadDocument = async (reference) => {
+    const snapshot = await reference.get();
+    return snapshot.exists ? snapshot.data() : null;
+  };
+  return {
+    makeError: (code, message) => new HttpsError(code, message),
+    nowMillis: Date.now,
+    loadProfile: (uid) => loadDocument(db.collection('candidates').doc(uid)),
+    loadActivation: (uid, trackId) => loadDocument(
+      db.collection('candidates').doc(uid).collection('activations').doc(trackId)
+    ),
+    loadTrack: (trackId) => loadDocument(db.collection('tracks').doc(trackId)),
+    loadRevisionSheet: (trackId) => loadDocument(db.collection('trackRevisionSheets').doc(trackId)),
+    reserveArtifact: async (payload) => db.runTransaction(async (transaction) => {
+      const reference = artifacts.doc(payload.artifactId);
+      const snapshot = await transaction.get(reference);
+      const current = snapshot.exists ? snapshot.data() : null;
+      if (current?.status === 'ready') return { state: 'ready' };
+      if (current?.status === 'generating'
+        && Number.isFinite(current.leaseStartedAtMillis)
+        && payload.nowMillis - current.leaseStartedAtMillis < 2 * 60 * 1000) {
+        return { state: 'generating' };
+      }
+      transaction.set(reference, {
+        uid: payload.uid,
+        trackId: payload.trackId,
+        language: payload.language,
+        contentVersion: payload.contentVersion,
+        rendererVersion: payload.rendererVersion,
+        storagePath: payload.storagePath,
+        status: 'generating',
+        leaseStartedAtMillis: payload.nowMillis,
+        createdAt: current?.createdAt ?? FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: false });
+      return { state: 'reserved' };
+    }),
+    renderPdf: async ({ sheet, trackName, language, phone }) => {
+      const generatedLabel = new Intl.DateTimeFormat(language === 'ar' ? 'ar-MR' : 'fr-FR', {
+        dateStyle: 'long', timeZone: 'UTC',
+      }).format(new Date());
+      return renderRevisionPdf({
+        html: buildRevisionPdfHtml({ sheet, trackName, language, phone, generatedLabel }),
+      });
+    },
+    uploadPdf: async (storagePath, buffer) => bucket.file(storagePath).save(buffer, {
+      resumable: false,
+      metadata: { contentType: 'application/pdf', cacheControl: 'private, max-age=0, no-store' },
+    }),
+    artifactExists: async (storagePath) => (await bucket.file(storagePath).exists())[0],
+    createSignedUrl: async (storagePath, expiresAtMillis) => (await bucket.file(storagePath).getSignedUrl({
+      version: 'v4', action: 'read', expires: expiresAtMillis,
+    }))[0],
+    markArtifactReady: ({ artifactId, ...metadata }) => artifacts.doc(artifactId).set({
+      ...metadata, status: 'ready', failureCode: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true }),
+    markArtifactFailed: ({ artifactId, failureCode }) => artifacts.doc(artifactId).set({
+      status: 'failed', failureCode, updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true }),
+  };
+}
+
+export const createRevisionPdf = onCall({
+  region: 'us-central1',
+  timeoutSeconds: 120,
+  memory: '1GiB',
+  maxInstances: 5,
+}, (request) => createRevisionPdfService(revisionPdfDependencies())(request));
 
 export const createCandidate = onCall(async (request) => {
   if (!request.auth?.token?.admin) throw new HttpsError('permission-denied', 'هذه العملية متاحة للإدارة فقط.');

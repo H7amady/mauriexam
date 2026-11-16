@@ -85,3 +85,57 @@ test('denies language mismatch and accepts unlimited activation', async () => {
   await ctx.service(request());
   assert.equal(ctx.artifactReached(), true);
 });
+
+test('reuses a ready private object with a fresh ten-minute URL', async () => {
+  let renders = 0;
+  const ctx = fixture({
+    reserveArtifact: async () => ({ state: 'ready' }),
+    artifactExists: async () => true,
+    renderPdf: async () => { renders += 1; return Buffer.from('%PDF'); },
+  });
+  const result = await ctx.service(request());
+  assert.equal(result.cached, true);
+  assert.equal(result.expiresAtMillis, 601000);
+  assert.equal(renders, 0);
+});
+
+test('rejects a concurrent in-flight generation without rendering', async () => {
+  let renders = 0;
+  const ctx = fixture({
+    reserveArtifact: async () => ({ state: 'generating' }),
+    renderPdf: async () => { renders += 1; return Buffer.from('%PDF'); },
+  });
+  await assert.rejects(ctx.service(request()), { code: 'resource-exhausted' });
+  assert.equal(renders, 0);
+});
+
+test('repairs stale ready metadata when the object is missing', async () => {
+  let renders = 0;
+  const ctx = fixture({
+    reserveArtifact: async () => ({ state: 'ready' }),
+    artifactExists: async () => false,
+    renderPdf: async () => { renders += 1; return Buffer.from('%PDF'); },
+  });
+  const result = await ctx.service(request());
+  assert.equal(result.cached, false);
+  assert.equal(renders, 1);
+});
+
+test('marks failed generation and allows the error to surface', async () => {
+  let failure;
+  const ctx = fixture({
+    renderPdf: async () => { throw Object.assign(new Error('boom'), { code: 'renderer-failed' }); },
+    markArtifactFailed: async (value) => { failure = value; },
+  });
+  await assert.rejects(ctx.service(request()), { code: 'renderer-failed' });
+  assert.equal(failure.failureCode, 'renderer-failed');
+});
+
+test('changed sheet content produces a different artifact reservation', async () => {
+  const ids = [];
+  const reserveArtifact = async ({ artifactId }) => { ids.push(artifactId); return { state: 'reserved' }; };
+  await fixture({ reserveArtifact }).service(request());
+  await fixture({ reserveArtifact, loadRevisionSheet: async () => ({ ...sheet, title: 'نسخة محدثة' }) }).service(request());
+  assert.equal(ids.length, 2);
+  assert.notEqual(ids[0], ids[1]);
+});

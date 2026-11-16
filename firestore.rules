@@ -560,6 +560,10 @@ service cloud.firestore {
     // admin; it grants nothing beyond read, and nothing beyond isAdmin() (a
     // Candidate's own-document read continues to go through the
     // isOwner(uid) rule above, which this doesn't touch).
+    match /revisionPdfArtifacts/{artifactId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
     match /{path=**}/activations/{trackId} {
       allow read: if isAdmin();
     }

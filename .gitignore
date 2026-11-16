@@ -9,6 +9,7 @@ ui-debug.log
 *.env
 .env.local
 serviceAccountKey.json
+tmp/pdfs/
 _bmad/render/
 _bmad/config.user.toml
 _bmad/custom/*.user.toml
