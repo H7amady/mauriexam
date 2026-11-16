@@ -1,4 +1,8 @@
 export const REVISION_PDF_PILOT_TRACKS = Object.freeze({
+  'cnss-cadre-economique': 'ar',
+  'cnss-cadre-economique-fr': 'fr',
+  'cnss-cadre-juridique': 'ar',
+  'cnss-cadre-juridique-fr': 'fr',
   'cnss-gestionnaire-rh': 'ar',
   'cnss-gestionnaire-rh-fr': 'fr',
 });
