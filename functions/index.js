@@ -140,9 +140,13 @@ function revisionPdfDependencies() {
         html: buildRevisionPdfHtml({ sheet, trackName, language, phone, generatedLabel }),
       });
     },
-    uploadPdf: async (storagePath, buffer) => bucket.file(storagePath).save(buffer, {
+    uploadPdf: async (storagePath, buffer, filename) => bucket.file(storagePath).save(buffer, {
       resumable: false,
-      metadata: { contentType: 'application/pdf', cacheControl: 'private, max-age=0, no-store' },
+      metadata: {
+        contentType: 'application/pdf',
+        cacheControl: 'private, max-age=0, no-store',
+        contentDisposition: `attachment; filename="MauriExam-revision.pdf"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      },
     }),
     artifactExists: async (storagePath) => (await bucket.file(storagePath).exists())[0],
     createSignedUrl: async (storagePath, expiresAtMillis) => (await bucket.file(storagePath).getSignedUrl({

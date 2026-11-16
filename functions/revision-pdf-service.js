@@ -111,7 +111,7 @@ export function createRevisionPdfService(dependencies) {
     try {
       const buffer = await renderPdf({ sheet, trackName: track.name ?? track.title ?? sheet.title,
         language: sheet.language, phone: String(profile.phone ?? '') });
-      await uploadPdf(storagePath, buffer);
+      await uploadPdf(storagePath, buffer, filename);
       await markArtifactReady({ artifactId, storagePath, size: buffer.length, updatedAtMillis: nowMillis() });
       const expiresAtMillis = nowMillis() + 10 * 60 * 1000;
       return {

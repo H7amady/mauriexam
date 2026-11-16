@@ -53,6 +53,13 @@ test('valid current candidate reaches the artifact layer', async () => {
   assert.equal(result.cached, false);
 });
 
+test('passes a safe localized filename to private object upload', async () => {
+  let uploadedFilename;
+  const ctx = fixture({ uploadPdf: async (_path, _buffer, filename) => { uploadedFilename = filename; } });
+  await ctx.service(request());
+  assert.match(uploadedFilename, /المسار-ورقة-مراجعة\.pdf$/);
+});
+
 test('denies unauthenticated, anonymous, and admin callers', async () => {
   await assert.rejects(fixture().service(request({ auth: null })), { code: 'unauthenticated' });
   await assert.rejects(fixture().service(request({ auth: { uid: 'a', token: { firebase: { sign_in_provider: 'anonymous' } } } })), { code: 'permission-denied' });
