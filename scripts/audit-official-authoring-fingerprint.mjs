@@ -93,7 +93,11 @@ export function auditBank(bank, lang) {
 
     if (templatePatterns.some(pattern => pattern.test(stem))) report.templateQuestions.push(id);
     if (options.some(option => templatePatterns.some(pattern => pattern.test(option)))) report.templateOptions.push(id);
-    if (options.some(option => DEPENDENT_OPTION_PATTERNS[lang].test(option.trim()))) {
+    if (options.some(option => {
+      const trimmed = option.trim();
+      return DEPENDENT_OPTION_PATTERNS[lang].test(trimmed)
+        && (!trimmed.includes(',') || words(trimmed).length < 8);
+    })) {
       report.dependentOptionFragments.push(id);
     }
     for (const option of options) {

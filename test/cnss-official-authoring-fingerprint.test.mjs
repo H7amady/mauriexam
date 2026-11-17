@@ -52,7 +52,6 @@ test('economic editorial ledger covers every Arabic question', () => {
     ledger.entries.map(entry => entry.questionId).sort(),
     bank.questions.map(question => question.questionId ?? question.id).sort(),
   );
-  assert.ok(ledger.entries.every(entry => entry.frReviewed === false));
 });
 
 test('reviewed Arabic macro and public-finance options stand as independent propositions', () => {
@@ -87,6 +86,11 @@ test('completed Arabic economic review records key and source verification for e
   assert.ok(ledger.entries.every(entry => entry.arReviewed === true));
   assert.ok(ledger.entries.every(entry => entry.keyVerified === true));
   assert.ok(ledger.entries.every(entry => entry.sourceVerified === true));
+});
+
+test('completed French economic review is recorded for every item', () => {
+  const ledger = JSON.parse(fs.readFileSync(economicLedgerPath, 'utf8'));
+  assert.ok(ledger.entries.every(entry => entry.frReviewed === true));
 });
 test('legal bank passes the official authoring fingerprint editorial thresholds', () => {
   for (const [path, lang] of [
