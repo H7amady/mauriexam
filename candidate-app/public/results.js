@@ -18,6 +18,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { scoreAttempt, formatPoints } from './exam-score.js';
+import { optionLetter, correctAnswerLabels } from './option-display.js';
 import { attemptStorage, snapshotOf } from './attempt-storage.js';
 import { isTransientError } from './attempt-sync.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
@@ -111,7 +112,7 @@ function renderQuestion(question, index, questionScore) {
   const optionsList = document.createElement('div');
   optionsList.className = 'options';
 
-  (question.options || []).forEach((option) => {
+  (question.options || []).forEach((option, optionIndex) => {
     const isSelected = selectedSet.has(option.optionId);
     const isCorrect = correctSet.has(option.optionId);
 
@@ -138,7 +139,7 @@ function renderQuestion(question, index, questionScore) {
     // "خيار ج" unambiguously when discussing a question afterward.
     const letter = document.createElement('span');
     letter.className = 'option-letter';
-    letter.textContent = `${option.optionId}. `;
+    letter.textContent = `${optionLetter(optionIndex)}. `;
     row.appendChild(letter);
 
     const span = document.createElement('span');
@@ -203,10 +204,11 @@ function renderQuestion(question, index, questionScore) {
     feedback.appendChild(explanation);
   }
 
-  const correctTexts = (question.options || [])
-    .filter((option) => correctSet.has(option.optionId))
-    .map((option) => bilingual(option.text))
-    .join('، ');
+  const correctTexts = correctAnswerLabels(
+    question.options || [],
+    question.correctAnswers || [],
+    bilingual,
+  ).join('، ');
   if (correctTexts) {
     const rightAnswer = document.createElement('p');
     rightAnswer.className = 'right-answer';

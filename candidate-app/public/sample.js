@@ -15,6 +15,7 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { formatPoints } from './exam-score.js';
+import { optionLetter } from './option-display.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
 import { createTrackLanguageTargetResolver } from './track-language.js';
 
@@ -98,7 +99,7 @@ function renderQuestion(question, index) {
   optionsList.className = 'options';
   const selected = new Set();
 
-  (question.options || []).forEach((option) => {
+  (question.options || []).forEach((option, optionIndex) => {
     const label = document.createElement('label');
     label.className = 'option';
 
@@ -114,7 +115,7 @@ function renderQuestion(question, index) {
 
     const letter = document.createElement('span');
     letter.className = 'option-letter';
-    letter.textContent = `${option.optionId}. `;
+    letter.textContent = `${optionLetter(optionIndex)}. `;
 
     const span = document.createElement('span');
     span.dir = 'auto';

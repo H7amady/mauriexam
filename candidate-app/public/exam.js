@@ -23,6 +23,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { startOrResumeAttempt } from './exam-core.js';
 import { formatPoints } from './exam-score.js';
+import { optionLetter } from './option-display.js';
 import { deadlineOf, correctForClockSkew, attemptStorage } from './attempt-storage.js';
 import { openAttemptSession } from './attempt-session.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
@@ -216,7 +217,7 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
   const saveIndicator = document.createElement('div');
   saveIndicator.className = 'save-indicator';
 
-  (question.options || []).forEach((option) => {
+  (question.options || []).forEach((option, optionIndex) => {
     const label = document.createElement('label');
     label.className = 'option';
 
@@ -256,7 +257,7 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
     // lets a candidate refer to "خيار ج" unambiguously when asking for help.
     const letter = document.createElement('span');
     letter.className = 'option-letter';
-    letter.textContent = `${option.optionId}. `;
+    letter.textContent = `${optionLetter(optionIndex)}. `;
 
     const span = document.createElement('span');
     span.dir = 'auto';

@@ -18,6 +18,7 @@ import { deadlineOf, correctForClockSkew, attemptStorage } from './attempt-stora
 import { openAttemptSession } from './attempt-session.js';
 import { startOrResumeTrial, StartTrialError } from './trial-core.js';
 import { formatPoints } from './exam-score.js';
+import { optionLetter } from './option-display.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
 import { createTrackLanguageTargetResolver } from './track-language.js';
 
@@ -153,7 +154,7 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
   const saveIndicator = document.createElement('div');
   saveIndicator.className = 'save-indicator';
 
-  (question.options || []).forEach((option) => {
+  (question.options || []).forEach((option, optionIndex) => {
     const label = document.createElement('label');
     label.className = 'option';
 
@@ -191,7 +192,7 @@ function renderQuestion(question, index, savedAnswers, attemptId) {
     // candidature.cnc.gov.mr's Moodle-based "answernumber" labels).
     const letter = document.createElement('span');
     letter.className = 'option-letter';
-    letter.textContent = `${option.optionId}. `;
+    letter.textContent = `${optionLetter(optionIndex)}. `;
 
     const span = document.createElement('span');
     span.dir = 'auto';
