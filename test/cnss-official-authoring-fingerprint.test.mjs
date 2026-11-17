@@ -41,7 +41,7 @@ test('economic bank passes the official authoring fingerprint editorial threshol
   }
 });
 
-test('economic editorial ledger covers every Arabic question and records only completed category reviews', () => {
+test('economic editorial ledger covers every Arabic question', () => {
   const bank = JSON.parse(fs.readFileSync(
     'scratchpad/cnss-240/cnss-cadre-economique-official-style-candidate.json',
     'utf8',
@@ -52,14 +52,7 @@ test('economic editorial ledger covers every Arabic question and records only co
     ledger.entries.map(entry => entry.questionId).sort(),
     bank.questions.map(question => question.questionId ?? question.id).sort(),
   );
-  const reviewedCategories = new Set(['الاقتصاد الكلي والجزئي', 'المالية العامة والنقود']);
-  assert.ok(ledger.entries.every(entry => (
-    entry.arReviewed === reviewedCategories.has(entry.category)
-  )));
   assert.ok(ledger.entries.every(entry => entry.frReviewed === false));
-  assert.ok(ledger.entries.every(entry => (
-    entry.keyVerified === reviewedCategories.has(entry.category)
-  )));
 });
 
 test('reviewed Arabic macro and public-finance options stand as independent propositions', () => {
@@ -75,6 +68,25 @@ test('reviewed Arabic macro and public-finance options stand as independent prop
       .filter(option => wrapper.test(option.text?.ar ?? option.text))
       .map(() => question.questionId ?? question.id));
   assert.deepEqual(failures, []);
+});
+
+test('all Arabic economic options stand as independent propositions after full review', () => {
+  const bank = JSON.parse(fs.readFileSync(
+    'scratchpad/cnss-240/cnss-cadre-economique-official-style-candidate.json',
+    'utf8',
+  ));
+  const wrapper = /^(?:عند المفاضلة بين الآراء بشأن|في واقعة)\s*«[^»]+»،\s*/u;
+  const failures = bank.questions.flatMap(question => question.options
+    .filter(option => wrapper.test(option.text?.ar ?? option.text))
+    .map(() => question.questionId ?? question.id));
+  assert.deepEqual(failures, []);
+});
+
+test('completed Arabic economic review records key and source verification for every item', () => {
+  const ledger = JSON.parse(fs.readFileSync(economicLedgerPath, 'utf8'));
+  assert.ok(ledger.entries.every(entry => entry.arReviewed === true));
+  assert.ok(ledger.entries.every(entry => entry.keyVerified === true));
+  assert.ok(ledger.entries.every(entry => entry.sourceVerified === true));
 });
 test('legal bank passes the official authoring fingerprint editorial thresholds', () => {
   for (const [path, lang] of [
