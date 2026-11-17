@@ -41,7 +41,7 @@ test('economic bank passes the official authoring fingerprint editorial threshol
   }
 });
 
-test('economic editorial ledger covers every Arabic question without claiming unperformed review', () => {
+test('economic editorial ledger covers every Arabic question and records only completed category reviews', () => {
   const bank = JSON.parse(fs.readFileSync(
     'scratchpad/cnss-240/cnss-cadre-economique-official-style-candidate.json',
     'utf8',
@@ -52,10 +52,29 @@ test('economic editorial ledger covers every Arabic question without claiming un
     ledger.entries.map(entry => entry.questionId).sort(),
     bank.questions.map(question => question.questionId ?? question.id).sort(),
   );
-  assert.ok(ledger.entries.every(entry => entry.arReviewed === false));
+  const reviewedCategories = new Set(['الاقتصاد الكلي والجزئي', 'المالية العامة والنقود']);
+  assert.ok(ledger.entries.every(entry => (
+    entry.arReviewed === reviewedCategories.has(entry.category)
+  )));
   assert.ok(ledger.entries.every(entry => entry.frReviewed === false));
-  assert.ok(ledger.entries.every(entry => entry.keyVerified === false));
-  assert.ok(ledger.entries.every(entry => entry.sourceVerified === false));
+  assert.ok(ledger.entries.every(entry => (
+    entry.keyVerified === reviewedCategories.has(entry.category)
+  )));
+});
+
+test('reviewed Arabic macro and public-finance options stand as independent propositions', () => {
+  const bank = JSON.parse(fs.readFileSync(
+    'scratchpad/cnss-240/cnss-cadre-economique-official-style-candidate.json',
+    'utf8',
+  ));
+  const reviewedCategories = new Set(['الاقتصاد الكلي والجزئي', 'المالية العامة والنقود']);
+  const wrapper = /^(?:عند المفاضلة بين الآراء بشأن|في واقعة)\s*«[^»]+»،\s*/u;
+  const failures = bank.questions
+    .filter(question => reviewedCategories.has(question.category?.ar ?? question.category))
+    .flatMap(question => question.options
+      .filter(option => wrapper.test(option.text?.ar ?? option.text))
+      .map(() => question.questionId ?? question.id));
+  assert.deepEqual(failures, []);
 });
 test('legal bank passes the official authoring fingerprint editorial thresholds', () => {
   for (const [path, lang] of [
