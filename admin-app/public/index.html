@@ -497,6 +497,66 @@
       </details>
 
       <details class="card">
+        <summary><h2>ترتيب أفضل النتائج</h2></summary>
+        <form id="leaderboard-form" class="stack" novalidate>
+          <div class="field-row">
+            <div>
+              <label for="leaderboard-track">المسار</label>
+              <select id="leaderboard-track" required>
+                <option value="" disabled selected>جارٍ التحميل…</option>
+              </select>
+            </div>
+            <div>
+              <label for="leaderboard-period-type">الفترة</label>
+              <select id="leaderboard-period-type">
+                <option value="day">يومي</option>
+                <option value="month">شهري</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div id="leaderboard-day-field">
+              <label for="leaderboard-day">اليوم</label>
+              <input id="leaderboard-day" type="date" required />
+            </div>
+            <div id="leaderboard-month-field" hidden>
+              <label for="leaderboard-month">الشهر</label>
+              <input id="leaderboard-month" type="month" />
+            </div>
+            <div>
+              <label for="leaderboard-limit">عدد المتصدرين</label>
+              <select id="leaderboard-limit">
+                <option value="3">أفضل 3</option>
+                <option value="5">أفضل 5</option>
+              </select>
+            </div>
+          </div>
+          <p class="hint" style="margin: -0.25rem 0 0; font-size: 0.82rem; color: var(--muted);">
+            يُحتسب فقط الامتحان الرسمي المكتمل: 60 سؤالاً خلال 120 دقيقة. لا تدخل التجارب أو المراجعات الخاصة.
+          </p>
+          <button id="leaderboard-load" type="submit">استخراج النتائج</button>
+        </form>
+        <div id="leaderboard-error" class="message" role="alert" hidden></div>
+        <p id="leaderboard-empty" class="hint" hidden>لا توجد نتائج مؤهلة في هذه الفترة.</p>
+        <div style="overflow-x: auto; margin-top: 0.75rem;">
+          <table id="leaderboard-table" hidden style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+            <thead>
+              <tr style="text-align: right; border-bottom: 1px solid var(--border);">
+                <th style="padding: 0.4rem;">الترتيب</th>
+                <th style="padding: 0.4rem;">رقم الهاتف</th>
+                <th style="padding: 0.4rem;">أفضل نتيجة</th>
+                <th style="padding: 0.4rem;">وقت المحاولة</th>
+                <th style="padding: 0.4rem;">المحاولات المؤهلة</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-table-body"></tbody>
+          </table>
+        </div>
+        <button id="leaderboard-copy" type="button" hidden style="margin-top: 0.75rem;">نسخ رسالة واتساب</button>
+        <span id="leaderboard-copy-status" role="status" style="margin-right: 0.6rem;"></span>
+      </details>
+
+      <details class="card">
         <summary><h2>قائمة المترشحين حسب المسار</h2></summary>
 
         <div class="field-row" style="align-items: flex-end;">

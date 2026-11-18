@@ -24,7 +24,14 @@ import {
   buildCandidateTrackRows,
   candidateSessionSummary,
   forceCandidateSessionReset,
+  loadExamLeaderboard,
 } from './admin-core.js';
+import {
+  buildLeaderboardRequest,
+  currentMonthInMauritania,
+  formatLeaderboardMessage,
+  todayInMauritania,
+} from './exam-leaderboard-core.js';
 
 // Trims a score to at most 2 decimals without trailing zeros — same
 // one-line formatting as candidate-app/public/exam-score.js's
@@ -156,6 +163,28 @@ const listEmpty = document.getElementById('list-empty');
 const listTable = document.getElementById('list-table');
 const listTableBody = listTable.querySelector('tbody');
 
+// -- Daily/monthly official-exam leaderboard ---------------------------
+
+const leaderboardForm = document.getElementById('leaderboard-form');
+const leaderboardTrackSelect = document.getElementById('leaderboard-track');
+const leaderboardPeriodType = document.getElementById('leaderboard-period-type');
+const leaderboardDay = document.getElementById('leaderboard-day');
+const leaderboardMonth = document.getElementById('leaderboard-month');
+const leaderboardDayField = document.getElementById('leaderboard-day-field');
+const leaderboardMonthField = document.getElementById('leaderboard-month-field');
+const leaderboardLimit = document.getElementById('leaderboard-limit');
+const leaderboardLoadButton = document.getElementById('leaderboard-load');
+const leaderboardError = document.getElementById('leaderboard-error');
+const leaderboardEmpty = document.getElementById('leaderboard-empty');
+const leaderboardTable = document.getElementById('leaderboard-table');
+const leaderboardTableBody = document.getElementById('leaderboard-table-body');
+const leaderboardCopyButton = document.getElementById('leaderboard-copy');
+const leaderboardCopyStatus = document.getElementById('leaderboard-copy-status');
+let lastLeaderboardResult = null;
+
+leaderboardDay.value = todayInMauritania();
+leaderboardMonth.value = currentMonthInMauritania();
+
 function showLoginError(message) {
   loginError.textContent = message;
   loginError.hidden = false;
@@ -223,6 +252,7 @@ async function renderTrackSelects(generation) {
   populateTrackSelect(createTrackSelect, tracks);
   populateTrackSelect(topupTrackSelect, tracks);
   populateTrackSelect(listTrackSelect, tracks);
+  populateTrackSelect(leaderboardTrackSelect, tracks.filter((track) => track.published === true));
   trackNamesById = new Map(tracks.map((track) => [track.id, track?.name?.ar || track?.name?.fr || track.id]));
   renderTracksManagementTable(tracks, generation);
 }
@@ -892,6 +922,101 @@ listLoadButton.addEventListener('click', async () => {
     listError.hidden = false;
   } finally {
     if (generation === sessionGeneration) listLoadButton.disabled = false;
+  }
+});
+
+function updateLeaderboardPeriodInputs() {
+  const monthly = leaderboardPeriodType.value === 'month';
+  leaderboardDayField.hidden = monthly;
+  leaderboardDay.disabled = monthly;
+  leaderboardDay.required = !monthly;
+  leaderboardMonthField.hidden = !monthly;
+  leaderboardMonth.disabled = !monthly;
+  leaderboardMonth.required = monthly;
+}
+
+function resetLeaderboardOutput() {
+  leaderboardError.hidden = true;
+  leaderboardEmpty.hidden = true;
+  leaderboardTable.hidden = true;
+  leaderboardTableBody.innerHTML = '';
+  leaderboardCopyButton.hidden = true;
+  leaderboardCopyStatus.textContent = '';
+  lastLeaderboardResult = null;
+}
+
+function renderLeaderboard(result) {
+  lastLeaderboardResult = result;
+  if (!result.entries.length) {
+    leaderboardEmpty.hidden = false;
+    return;
+  }
+  result.entries.forEach((entry) => {
+    const row = document.createElement('tr');
+    row.style.borderBottom = '1px solid var(--border)';
+    const values = [
+      String(entry.rank),
+      entry.phone,
+      `${formatPoints(entry.scoreOutOf20)} / 20`,
+      new Date(entry.submittedAtMillis).toLocaleString('ar-MR', { timeZone: 'Africa/Nouakchott' }),
+      String(entry.qualifyingAttempts),
+    ];
+    values.forEach((value) => {
+      const cell = document.createElement('td');
+      cell.style.padding = '0.4rem';
+      cell.textContent = value;
+      row.appendChild(cell);
+    });
+    leaderboardTableBody.appendChild(row);
+  });
+  leaderboardTable.hidden = false;
+  leaderboardCopyButton.hidden = false;
+}
+
+leaderboardPeriodType.addEventListener('change', () => {
+  updateLeaderboardPeriodInputs();
+  resetLeaderboardOutput();
+});
+updateLeaderboardPeriodInputs();
+
+leaderboardForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const generation = sessionGeneration;
+  resetLeaderboardOutput();
+  const params = buildLeaderboardRequest({
+    trackId: leaderboardTrackSelect.value,
+    periodType: leaderboardPeriodType.value,
+    day: leaderboardDay.value,
+    month: leaderboardMonth.value,
+    limit: leaderboardLimit.value,
+  });
+  if (!params.trackId || !params.period) {
+    leaderboardError.textContent = 'الرجاء اختيار المسار والفترة.';
+    leaderboardError.hidden = false;
+    return;
+  }
+  leaderboardLoadButton.disabled = true;
+  try {
+    const result = await loadExamLeaderboard(functions, params);
+    if (generation !== sessionGeneration) return;
+    renderLeaderboard(result);
+  } catch (error) {
+    if (generation !== sessionGeneration) return;
+    leaderboardError.textContent = `تعذر استخراج الترتيب: ${error?.message || error}`;
+    leaderboardError.hidden = false;
+  } finally {
+    if (generation === sessionGeneration) leaderboardLoadButton.disabled = false;
+  }
+});
+
+leaderboardCopyButton.addEventListener('click', async () => {
+  if (!lastLeaderboardResult) return;
+  leaderboardCopyStatus.textContent = '';
+  try {
+    await navigator.clipboard.writeText(formatLeaderboardMessage(lastLeaderboardResult));
+    leaderboardCopyStatus.textContent = 'تم نسخ الرسالة.';
+  } catch {
+    leaderboardCopyStatus.textContent = 'تعذر النسخ تلقائياً. تحقق من إذن الحافظة ثم حاول مجدداً.';
   }
 });
 

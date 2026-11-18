@@ -119,6 +119,10 @@ export async function forceCandidateSessionReset(functions, candidateUid, callFu
   return (await callFunction(functions, 'resetCandidateSession')({ candidateUid: candidateUid.trim() })).data;
 }
 
+export async function loadExamLeaderboard(functions, params, callFunction = httpsCallable) {
+  return (await callFunction(functions, 'getExamLeaderboard')(params)).data;
+}
+
 /**
  * Creates a new, already-Active Candidate account (FR-1, AD-11, AD-13,
  * AD-15) in one admin-console action:

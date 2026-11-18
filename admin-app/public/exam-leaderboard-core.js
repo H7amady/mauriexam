@@ -16,6 +16,15 @@ export function currentMonthInMauritania(now = new Date()) {
   return `${year}-${month}`;
 }
 
+export function buildLeaderboardRequest({ trackId, periodType, day, month, limit }) {
+  return {
+    trackId,
+    periodType,
+    period: periodType === 'month' ? month : day,
+    limit: Number(limit),
+  };
+}
+
 function compactScore(value) {
   return Number(Number(value).toFixed(2)).toString();
 }

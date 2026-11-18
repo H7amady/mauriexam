@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
+  buildLeaderboardRequest,
   currentMonthInMauritania,
   formatLeaderboardMessage,
   todayInMauritania,
 } from '../admin-app/public/exam-leaderboard-core.js';
+import { loadExamLeaderboard } from '../admin-app/public/admin-core.js';
 
 test('derives Mauritania day and month independently of the runtime timezone', () => {
   const nearMidnight = new Date('2026-11-18T23:30:00-02:00');
@@ -42,4 +45,36 @@ test('formats a monthly message and an explicit empty result', () => {
     trackName: 'إطار قانوني — CNSS', periodType: 'month', period: '2026-11', entries: [],
   });
   assert.match(empty, /لا توجد نتائج مؤهلة/);
+});
+
+test('builds a request using only the active daily or monthly period', () => {
+  const common = { trackId: 'economic-cnss', day: '2026-11-18', month: '2026-10', limit: '5' };
+  assert.deepEqual(buildLeaderboardRequest({ ...common, periodType: 'day' }), {
+    trackId: 'economic-cnss', periodType: 'day', period: '2026-11-18', limit: 5,
+  });
+  assert.deepEqual(buildLeaderboardRequest({ ...common, periodType: 'month' }), {
+    trackId: 'economic-cnss', periodType: 'month', period: '2026-10', limit: 5,
+  });
+});
+
+test('admin callable wrapper invokes getExamLeaderboard and returns its data', async () => {
+  const calls = [];
+  const callFunction = (_functions, name) => async (params) => {
+    calls.push({ name, params });
+    return { data: { entries: [] } };
+  };
+  const params = { trackId: 'economic-cnss', periodType: 'day', period: '2026-11-18', limit: 3 };
+  assert.deepEqual(await loadExamLeaderboard({}, params, callFunction), { entries: [] });
+  assert.deepEqual(calls, [{ name: 'getExamLeaderboard', params }]);
+});
+
+test('admin HTML exposes the complete leaderboard control and result contract', async () => {
+  const html = await readFile(new URL('../admin-app/public/index.html', import.meta.url), 'utf8');
+  for (const id of [
+    'leaderboard-track', 'leaderboard-period-type', 'leaderboard-day', 'leaderboard-month',
+    'leaderboard-limit', 'leaderboard-load', 'leaderboard-error', 'leaderboard-empty',
+    'leaderboard-table-body', 'leaderboard-copy', 'leaderboard-copy-status',
+  ]) {
+    assert.match(html, new RegExp(`id=["']${id}["']`));
+  }
 });
