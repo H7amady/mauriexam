@@ -107,6 +107,26 @@ test('service queries the selected range and returns a minimal ranked response',
   });
 });
 
+test('service response never exposes internal candidate identifiers', async () => {
+  const service = createExamLeaderboardService({
+    makeError: error,
+    loadTrack: async () => ({ name: { ar: 'مسار' } }),
+    loadAttempts: async () => [{
+      candidateUid: 'secret-uid', status: 'completed', trackId: 'economic-cnss',
+      submittedAtMillis: Date.parse('2026-11-18T08:00:00Z'), timeLimitMinutes: 120,
+      questions: Array(60).fill({}), score: { scaledOutOf20: 17 },
+    }],
+    loadCandidatePhones: async () => new Map([['secret-uid', '31794724']]),
+    nowMillis: () => 1,
+  });
+  const result = await service({ auth: { token: { admin: true } }, data: validData });
+  assert.deepEqual(result.entries, [{
+    rank: 1, phone: '31794724', scoreOutOf20: 17,
+    submittedAtMillis: Date.parse('2026-11-18T08:00:00Z'), qualifyingAttempts: 1,
+  }]);
+  assert.equal(JSON.stringify(result).includes('secret-uid'), false);
+});
+
 test('parseLeaderboardRequest accepts only the two documented request shapes', () => {
   assert.deepEqual(parseLeaderboardRequest(validData), validData);
   assert.deepEqual(parseLeaderboardRequest({ ...validData, periodType: 'month', period: '2026-11', limit: 5 }), {

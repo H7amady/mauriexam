@@ -114,7 +114,8 @@ export function createExamLeaderboardService(deps) {
       periodType: input.periodType,
       period: input.period,
       generatedAt: deps.nowMillis(),
-      entries: rankEligibleAttempts({ attempts, phonesByUid, limit: input.limit }),
+      entries: rankEligibleAttempts({ attempts, phonesByUid, limit: input.limit })
+        .map(({ candidateUid: _internalUid, ...publicEntry }) => publicEntry),
     };
   };
 }
