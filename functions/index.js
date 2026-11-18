@@ -30,12 +30,51 @@ import {
 import { createRevisionPdfService } from './revision-pdf-service.js';
 import { buildRevisionPdfHtml } from './revision-pdf-template.js';
 import { renderRevisionPdf } from './revision-pdf-renderer.js';
+import { createExamLeaderboardService } from './exam-leaderboard.js';
 
 const STORAGE_BUCKET = process.env.STORAGE_BUCKET || 'mauriexam.firebasestorage.app';
 initializeApp({
   projectId: process.env.GCLOUD_PROJECT || 'mauriexam',
   storageBucket: STORAGE_BUCKET,
 });
+
+function examLeaderboardDependencies() {
+  const db = getFirestore();
+  return {
+    makeError: (code, message) => new HttpsError(code, message),
+    nowMillis: Date.now,
+    loadTrack: async (trackId) => {
+      const snapshot = await db.collection('tracks').doc(trackId).get();
+      return snapshot.exists ? snapshot.data() : null;
+    },
+    loadAttempts: async ({ trackId, startMillis, endMillis }) => {
+      const snapshot = await db.collection('attempts')
+        .where('trackId', '==', trackId)
+        .where('status', '==', 'completed')
+        .where('submittedAt', '>=', new Date(startMillis))
+        .where('submittedAt', '<', new Date(endMillis))
+        .get();
+      return snapshot.docs.map((attemptDoc) => {
+        const data = attemptDoc.data();
+        const submittedAtMillis = data.submittedAt?.toMillis?.()
+          ?? new Date(data.submittedAt).getTime();
+        return { ...data, submittedAtMillis };
+      });
+    },
+    loadCandidatePhones: async (candidateUids) => {
+      if (candidateUids.length === 0) return new Map();
+      const references = candidateUids.map((uid) => db.collection('candidates').doc(uid));
+      const snapshots = await db.getAll(...references);
+      return new Map(snapshots
+        .filter((snapshot) => snapshot.exists && String(snapshot.data()?.phone ?? '').trim())
+        .map((snapshot) => [snapshot.id, String(snapshot.data().phone).trim()]));
+    },
+  };
+}
+
+export const getExamLeaderboard = onCall({ region: 'us-central1' }, (request) => (
+  createExamLeaderboardService(examLeaderboardDependencies())(request)
+));
 
 // Fixed on purpose, not a parameter the caller supplies: this function runs
 // with Admin SDK privileges (no firestore.rules check on its own reads), so
