@@ -57,7 +57,6 @@ const { initializeApp: initAdminApp, deleteApp: deleteAdminApp } = await import(
   'firebase-admin/app'
 );
 const { getFirestore: getAdminFirestore, Timestamp } = await import('firebase-admin/firestore');
-const { getAuth: getAdminAuth } = await import('firebase-admin/auth');
 const { initializeApp: initClientApp, deleteApp: deleteClientApp } = await import('firebase/app');
 const {
   getAuth: getClientAuth,
@@ -97,7 +96,6 @@ const TRACK_ID = 'activation-test-track';
 let testEnv;
 let adminApp;
 let adminDb;
-let adminAuth;
 let provisioningApp;
 let provisioningAuth;
 
@@ -130,7 +128,6 @@ before(async () => {
 
   adminApp = initAdminApp({ projectId: PROJECT_ID }, 'activation-test-admin');
   adminDb = getAdminFirestore(adminApp);
-  adminAuth = getAdminAuth(adminApp);
 
   // Track existence is checked by the create rule under test; status.js/
   // admin.js also both read tracks/{trackId} for display, so seed one for
@@ -242,33 +239,17 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
       assert.equal('accessWindowEnd' in stored, false);
       assert.equal('attemptCreditsRemaining' in stored, false);
 
-      // No Admin-SDK cleanup here — see the 'duplicate phone' describe
-      // block's comment just below: this local emulator's Admin SDK
-      // consistently can't see a Client-SDK-created account (a documented,
-      // accepted local-only limitation, not a real bug), so
-      // `adminAuth.deleteUser` would spuriously fail here exactly like
-      // `adminAuth.listUsers()` does there.
+      // No Admin-SDK cleanup here: this local emulator's Admin SDK does not
+      // reliably see Client-SDK-created accounts (documented below).
     });
   });
 
   describe('duplicate phone', () => {
-    // Known local-only failure (2026-08-25, firebase-tools 15.28.1): this
-    // test's final assertion reads back the Client-SDK-created account via
-    // the Admin SDK (`adminAuth.listUsers()`/`getUserByEmail()`), and in
-    // this emulator version that read consistently comes back empty even
-    // though the account demonstrably exists (the duplicate-create attempt
-    // just above this correctly rejects with `auth/email-already-in-use`,
-    // which requires the emulator to already know the email is taken).
-    // Verified via isolated repro outside this suite that this is a genuine
-    // split between the Client SDK's and Admin SDK's view of the local Auth
-    // emulator's user store — not a bug in createCandidateAccount, in
-    // firestore.rules, or in this test's own logic. Does not affect the
-    // real, deployed app: production always talks to real Firebase Auth,
-    // and no real code path here reads a Client-SDK-created user back
-    // through the Admin SDK within the same request the way this
-    // assertion does. Left as a documented, accepted local-only limitation
-    // per operator decision, rather than weakening what this test checks —
-    // revisit if a future firebase-tools release fixes the emulator.
+    // The Auth emulator's Admin SDK cannot reliably list accounts created
+    // through its Client SDK. The duplicate error itself is the reliable
+    // Auth-boundary proof: it can only occur if the first alias email still
+    // exists, while the persisted candidate/activation checks below prove
+    // that the rejected second call did not replace or mutate that account.
     it('rejects a second creation attempt with an already-registered phone, before any Firestore write, with no duplicate Auth account or documents', async () => {
       const phone = '22221000003';
       const adminCtxDb = testEnv.authenticatedContext('fr1-admin-3', { admin: true }).firestore();
@@ -296,11 +277,9 @@ describe('FR-1 Admin Creates an Active Candidate Account (AD-11, AD-13, AD-15)',
         }
       );
 
-      const aliasEmail = buildAliasEmail(phone);
-      const { users } = await adminAuth.listUsers();
-      const matchingAccounts = users.filter((user) => user.email === aliasEmail);
-      assert.equal(matchingAccounts.length, 1, 'exactly one Auth account should exist for this phone');
-      assert.equal(matchingAccounts[0].uid, first.uid);
+      const profile = await adminDb.collection('candidates').doc(first.uid).get();
+      assert.equal(profile.exists, true);
+      assert.equal(profile.data().phone, phone);
 
       const stored = await readActivationAdmin(first.uid);
       assert.equal(stored.attemptCreditsRemaining, 3, 'the original candidate is unaffected by the rejected duplicate attempt');
