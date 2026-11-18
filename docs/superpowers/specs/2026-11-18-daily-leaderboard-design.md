@@ -8,8 +8,8 @@ Give the MauriExam administrator a reliable, fast way to extract the top three o
 
 - The administrator chooses a published Track, a date, and a result limit of 3 or 5.
 - The default date is today in Mauritania.
-- Only completed, ordinary exam attempts count.
-- Free trials and chapter-review attempts do not count.
+- Only completed, full official-simulation attempts count: exactly 60 drawn questions and a 120-minute time limit.
+- Free trials, chapter-review attempts, samples, short practice sessions, and any attempt with a different question count or time limit do not count.
 - Each candidate appears at most once, using that candidate's highest score for the selected Track and day.
 - A candidate's other completed attempts that day are counted and shown as context but do not create additional leaderboard entries.
 - Entries are ordered by best `score.scaledOutOf20` descending. Equal scores are ordered by the earlier submission time of the score-producing attempt, then by phone number for deterministic output.
@@ -58,7 +58,11 @@ Qualifying attempt rules:
 - `submittedAt` falls within the selected day;
 - `score.scaledOutOf20` is a finite number;
 - `isTrial !== true`;
-- `isChapterReview !== true`.
+- `isChapterReview !== true`;
+- `questions` is an array containing exactly 60 questions;
+- `timeLimitMinutes === 120`.
+
+These are server-side eligibility checks, not UI labels. An attempt cannot enter the leaderboard merely because its Track is published or because its score is out of 20: it must have the full official-simulation shape stored on the attempt itself.
 
 The function groups attempts by `candidateUid`, retains the best attempt for each candidate, counts all qualifying attempts for that candidate, loads the candidate phone from `candidates/{uid}`, drops entries whose candidate profile or phone is missing, sorts them, and returns only the requested number.
 
@@ -89,7 +93,7 @@ For the current business scale, reading one Track/day of attempts is acceptable 
 - If the same candidate reaches the same best score more than once, the earliest occurrence is retained.
 - Tied candidates remain separate entries; the deterministic order is earliest submission, then phone. Display ranks remain sequential `1, 2, 3...` for easy WhatsApp sharing.
 - An empty day returns an empty list, not an error.
-- In-progress, locally cached, malformed, trial, and chapter-review attempts are ignored.
+- In-progress, locally cached, malformed, trial, sample, chapter-review, short-practice, non-60-question, and non-120-minute attempts are ignored.
 - The function trusts only persisted server data and never accepts a score or phone from the caller.
 
 ## Security and Privacy
@@ -104,7 +108,7 @@ For the current business scale, reading one Track/day of attempts is acceptable 
 Pure unit tests cover:
 
 - date-window validation;
-- exclusion of trials, chapter reviews, incomplete attempts, malformed scores, and other Tracks/dates;
+- exclusion of trials, chapter reviews, samples, incomplete attempts, malformed scores, non-60-question attempts, non-120-minute attempts, and other Tracks/dates;
 - best-attempt-per-candidate reduction;
 - tie ordering;
 - 3/5 limiting;
