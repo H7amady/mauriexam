@@ -90,7 +90,7 @@ test('service queries the selected range and returns a minimal ranked response',
   const calls = [];
   const service = createExamLeaderboardService({
     makeError: error,
-    loadTrack: async (trackId) => trackId === 'economic-cnss' ? { name: { ar: 'إطار اقتصادي — CNSS' } } : null,
+    loadTrack: async (trackId) => trackId === 'economic-cnss' ? { name: { ar: 'إطار اقتصادي — CNSS' }, requiredLanguages: ['ar'] } : null,
     loadAttempts: async (params) => { calls.push(params); return []; },
     loadCandidatePhones: async () => new Map(),
     nowMillis: () => 1770000000000,
@@ -102,9 +102,21 @@ test('service queries the selected range and returns a minimal ranked response',
     endMillis: Date.parse('2026-12-01T00:00:00.000Z'),
   }]);
   assert.deepEqual(result, {
-    trackId: 'economic-cnss', trackName: 'إطار اقتصادي — CNSS',
+    trackId: 'economic-cnss', trackName: 'إطار اقتصادي — CNSS', language: 'ar',
     periodType: 'month', period: '2026-11', generatedAt: 1770000000000, entries: [],
   });
+});
+
+test('service exposes the French Track language to message formatting', async () => {
+  const service = createExamLeaderboardService({
+    makeError: error,
+    loadTrack: async () => ({ name: { fr: 'Cadre économiste — CNSS' }, requiredLanguages: ['fr'] }),
+    loadAttempts: async () => [],
+    loadCandidatePhones: async () => new Map(),
+    nowMillis: () => 1,
+  });
+  const result = await service({ auth: { token: { admin: true } }, data: validData });
+  assert.equal(result.language, 'fr');
 });
 
 test('service response never exposes internal candidate identifiers', async () => {

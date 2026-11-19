@@ -47,6 +47,18 @@ test('formats a monthly message and an explicit empty result', () => {
   assert.match(empty, /لا توجد نتائج مؤهلة/);
 });
 
+test('formats the WhatsApp message entirely in French for a French Track', () => {
+  const message = formatLeaderboardMessage({
+    trackName: 'Cadre économiste — CNSS', language: 'fr',
+    periodType: 'month', period: '2026-11',
+    entries: [{ rank: 1, phone: '31794724', scoreOutOf20: 16.5 }],
+  });
+  assert.match(message, /Meilleurs résultats de novembre 2026/);
+  assert.match(message, /Période : novembre 2026/);
+  assert.match(message, /Félicitations aux lauréats/);
+  assert.doesNotMatch(message, /أفضل|الفترة|مبروك/);
+});
+
 test('builds a request using only the active daily or monthly period', () => {
   const common = { trackId: 'economic-cnss', day: '2026-11-18', month: '2026-10', limit: '5' };
   assert.deepEqual(buildLeaderboardRequest({ ...common, periodType: 'day' }), {

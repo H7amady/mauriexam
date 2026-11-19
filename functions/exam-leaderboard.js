@@ -91,6 +91,11 @@ function trackDisplayName(track, trackId) {
   return track?.name?.ar?.trim() || track?.name?.fr?.trim() || trackId;
 }
 
+function trackLanguage(track) {
+  const languages = Array.isArray(track?.requiredLanguages) ? track.requiredLanguages : [];
+  return languages.length === 1 && languages[0] === 'fr' ? 'fr' : 'ar';
+}
+
 export function createExamLeaderboardService(deps) {
   return async function getExamLeaderboard(request) {
     if (request?.auth?.token?.admin !== true) {
@@ -111,6 +116,7 @@ export function createExamLeaderboardService(deps) {
     return {
       trackId: input.trackId,
       trackName: trackDisplayName(track, input.trackId),
+      language: trackLanguage(track),
       periodType: input.periodType,
       period: input.period,
       generatedAt: deps.nowMillis(),
