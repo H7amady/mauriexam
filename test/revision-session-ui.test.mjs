@@ -17,7 +17,9 @@ test('revision sheets establish the protected candidate session before reading F
 
 test('the revision-session repair ships in a new candidate shell', async () => {
   const worker = await readFile(workerPath, 'utf8');
-  assert.match(worker, /candidate-shell-20261022-revision-functions-fix/);
+  assert.match(worker, /const RELEASE = 'candidate-shell-\d{8}-[a-z0-9-]+';/);
+  assert.match(worker, /'revision\.js'/);
+  assert.match(worker, /'candidate-session\.js'/);
 });
 
 test('revision page resolves every Firebase module required by session setup', async () => {

@@ -6,8 +6,12 @@ import { buildPilotChange, REVISION_PDF_PILOT_TRACKS } from '../scripts/revision
 const track = { published: true };
 const sheet = { title: 'Guide', sections: [{ category: 'A', bullets: ['B'] }] };
 
-test('pilot allowlist contains only the Arabic/French HR pair', () => {
-  assert.deepEqual(Object.keys(REVISION_PDF_PILOT_TRACKS).sort(), ['cnss-gestionnaire-rh', 'cnss-gestionnaire-rh-fr']);
+test('pilot allowlist contains all six Arabic/French CNSS tracks', () => {
+  assert.deepEqual(Object.keys(REVISION_PDF_PILOT_TRACKS).sort(), [
+    'cnss-cadre-economique', 'cnss-cadre-economique-fr',
+    'cnss-cadre-juridique', 'cnss-cadre-juridique-fr',
+    'cnss-gestionnaire-rh', 'cnss-gestionnaire-rh-fr',
+  ]);
 });
 
 test('enable and disable patches are symmetric and language-safe', () => {

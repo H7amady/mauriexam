@@ -35,12 +35,14 @@ async function fixture(suffix){
   return {track,source,execute,read,edits,trackPatch};
 }
 
-for(const target of ['track','approved','archived','same-data'])test(`publication rejects intervening ${target} changes atomically`,async()=>{
+for(const target of ['track','approved','archived','metadata-only'])test(`publication rejects intervening ${target} changes atomically`,async()=>{
   const f=await fixture(target);
   if(target==='track')await f.track.update({bankVersion:'concurrent'});
   else{
     const original=f.source.questions[target==='archived'?120:0];
-    await db.doc(`questions/${original.id}`).update({question:target==='same-data'?original.question:{ar:'Concurrent editor'}});
+    await db.doc(`questions/${original.id}`).update(target==='metadata-only'
+      ? {concurrentMarker:true}
+      : {question:{ar:'Concurrent editor'}});
   }
   const afterConcurrentEdit=await f.read();
   await assert.rejects(f.execute,/changed|conflict/i);

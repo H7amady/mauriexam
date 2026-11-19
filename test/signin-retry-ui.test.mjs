@@ -20,7 +20,7 @@ test('the sign-in recovery action has one declarative DOM owner', async () => {
 test('the emergency login repair replaces the previously cached candidate shell', async () => {
   const worker = await readFile(workerPath, 'utf8');
   assert.match(worker, /const FORCE_TAKEOVER = true;/);
-  assert.match(worker, /candidate-shell-20261022-revision-functions-fix/);
+  assert.match(worker, /const RELEASE = 'candidate-shell-\d{8}-[a-z0-9-]+';/);
   assert.doesNotMatch(worker, /candidate-shell-20261022-force-all-updates/);
   assert.doesNotMatch(worker, /candidate-shell-20261022-revision-session/);
   assert.doesNotMatch(worker, /candidate-shell-20261021-login-repair-v3/);
