@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   FINAL_EXAM_KIND,
   FinalExamDefinitionError,
   prepareFixedFinalQuestions,
+  startOrResumeFinalExam,
   validateFinalExamDefinition,
 } from '../candidate-app/public/final-exam-core.js';
 
@@ -78,4 +80,24 @@ test('shuffles fixed questions and each option list without mutating stable iden
     assert.deepEqual(item.correctAnswers, original.correctAnswers);
   }
   assert.deepEqual(source, before);
+});
+
+test('final start orchestration is exported for the secured candidate flow', () => {
+  assert.equal(typeof startOrResumeFinalExam, 'function');
+});
+
+test('candidate UI exposes a distinct final mode and leaderboards exclude it', () => {
+  const status = readFileSync(new URL('../candidate-app/public/status.js', import.meta.url), 'utf8');
+  const exam = readFileSync(new URL('../candidate-app/public/exam.js', import.meta.url), 'utf8');
+  const leaderboard = readFileSync(new URL('../functions/exam-leaderboard.js', import.meta.url), 'utf8');
+  assert.match(status, /mode=final/);
+  assert.match(exam, /startOrResumeFinalExam/);
+  assert.match(leaderboard, /attemptKind\s*!==\s*['"]final_exam['"]/);
+});
+
+test('publication tooling validates before writing and supports a safe dry run', () => {
+  const publisher = readFileSync(new URL('../scripts/publish-final-exam.mjs', import.meta.url), 'utf8');
+  assert.match(publisher, /validateFinalExamDefinition/);
+  assert.match(publisher, /--dry-run/);
+  assert.match(publisher, /finalExamQuestions/);
 });

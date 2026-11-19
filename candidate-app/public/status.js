@@ -30,6 +30,12 @@ applyTranslations();
 initLangToggle(document.getElementById('signin-lang-toggle'));
 initLangToggle(document.getElementById('status-lang-toggle'));
 
+const FINAL_EXAM_TRACKS = new Set([
+  'cnss-cadre-economique', 'cnss-cadre-economique-fr',
+  'cnss-cadre-juridique', 'cnss-cadre-juridique-fr',
+  'cnss-gestionnaire-rh', 'cnss-gestionnaire-rh-fr',
+]);
+
 const signinSection = document.getElementById('signin-section');
 const signinForm = document.getElementById('signin-form');
 const signinError = document.getElementById('signin-error');
@@ -270,7 +276,9 @@ async function renderAttemptHistory(uid, trackId) {
     // just by its score/date.
     dateEl.textContent = attempt.isChapterReview
       ? t('status.chapterReviewLabel', { category: attempt.category, date: dateText })
-      : dateText;
+      : attempt.attemptKind === 'final_exam'
+        ? t('status.finalExamHistoryLabel', { date: dateText })
+        : dateText;
 
     const scoreEl = document.createElement('span');
     scoreEl.className = 'attempt-row-score';
@@ -425,6 +433,14 @@ async function renderActivation(activation, uid) {
   }
 
   if (showReviewLink) {
+    if (FINAL_EXAM_TRACKS.has(activation.trackId)) {
+      const finalLink = document.createElement('a');
+      finalLink.className = 'start-button final-exam-button';
+      finalLink.href = `./exam.html?track=${encodeURIComponent(activation.trackId)}&mode=final`;
+      finalLink.textContent = t('status.finalExam');
+      card.appendChild(finalLink);
+    }
+
     // Side-by-side, not stacked full-width (review feedback, 2026-09-20:
     // the dashboard read as crowded once a second secondary action existed
     // alongside the primary "ابدأ/متابعة الامتحان" button) — both are

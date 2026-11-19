@@ -18,10 +18,10 @@
 // doesn't switch code under a candidate mid-attempt on some future routine
 // deploy.
 const FORCE_TAKEOVER = true;
-const RELEASE = 'candidate-shell-20261117-ordered-option-labels';
+const RELEASE = 'candidate-shell-20261119-cnss-final-exams';
 const LOCAL = ['index.html', 'exam.html', 'trial.html', 'sample.html', 'results.html', 'review.html', 'revision.html', 'offline.js',
   'firebase-config.js', 'auth-storage.js', 'alias.js', 'status.js', 'status-core.js', 'track-experience.js', 'exam.js',
-  'exam-core.js', 'exam-draw.js', 'exam-score.js', 'option-display.js', 'bank-coverage.js', 'trial.js', 'trial-core.js',
+  'exam-core.js', 'final-exam-core.js', 'exam-draw.js', 'exam-score.js', 'option-display.js', 'bank-coverage.js', 'trial.js', 'trial-core.js',
   'trial-functions.js', 'sample.js', 'results.js', 'review.js', 'review-access.js', 'revision.js', 'revision-core.js', 'revision-pdf-core.js', 'attempt-storage.js',
   'attempt-sync.js', 'attempt-session.js', 'i18n.js', 'i18n-core.js', 'track-language.js', 'track-language-core.js',
   'candidate-session.js', 'candidate-session-core.js', 'session-guard.js',

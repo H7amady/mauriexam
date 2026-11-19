@@ -81,6 +81,8 @@ export const translations = {
     fr: "Votre compte n'a pas encore été activé pour cette filière. Veuillez contacter l'administration.",
   },
   'status.startExam': { ar: 'ابدأ الامتحان', fr: "Commencer l'examen" },
+  'status.finalExam': { ar: 'الامتحان النهائي — 60 سؤالًا', fr: 'Examen final — 60 questions' },
+  'status.finalExamHistoryLabel': { ar: 'امتحان نهائي — {{date}}', fr: 'Examen final — {{date}}' },
   'status.startTraining': { ar: 'ابدأ التدريب', fr: "Commencer l'entraînement" },
   'status.knowledgeCheck': { ar: 'اختبر فهمك', fr: 'Testez vos acquis' },
   'status.learningMaterials': { ar: 'مواد التعلم والتحضير', fr: "Ressources d'apprentissage" },
@@ -249,6 +251,7 @@ export const translations = {
   'results.trialNotGraded': { ar: 'التصحيح غير متاح للتجربة المجانية.', fr: "La correction n'est pas disponible pour l'essai gratuit." },
   'results.loadFailed': { ar: 'تعذر تحميل نتيجة المحاولة. الرجاء المحاولة مرة أخرى لاحقاً.', fr: 'Impossible de charger le résultat de la tentative. Veuillez réessayer plus tard.' },
   'results.chapterReviewDash': { ar: '{{track}} — مراجعة خاصة: {{category}}', fr: '{{track}} — Révision ciblée : {{category}}' },
+  'results.finalExamDash': { ar: '{{track}} — الامتحان النهائي', fr: '{{track}} — Examen final' },
 
   // -- review.html / review.js (chapter-focused free practice) -------------
   'review.pageTitle': { ar: 'مراجعة خاصة', fr: 'Révision ciblée' },

@@ -22,6 +22,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { startOrResumeAttempt } from './exam-core.js';
+import { FINAL_EXAM_KIND, startOrResumeFinalExam } from './final-exam-core.js';
 import { formatPoints } from './exam-score.js';
 import { optionLetter } from './option-display.js';
 import { deadlineOf, correctForClockSkew, attemptStorage } from './attempt-storage.js';
@@ -34,6 +35,7 @@ import { installCandidateSessionGuard, isDisplacementInProgress } from './sessio
 applyTranslations();
 
 const trackId = new URLSearchParams(location.search).get('track');
+const isFinalExam = new URLSearchParams(location.search).get('mode') === 'final';
 initLangToggle(document.getElementById('exam-lang-toggle'), {
   resolveTarget: createTrackLanguageTargetResolver({ auth, db, trackId }),
 });
@@ -433,7 +435,10 @@ async function begin(user) {
     let openedSession;
     openedSession = await openAttemptSession({ user, db, trackId,
       isCurrentUser: () => auth.currentUser?.uid === user.uid,
-      start: () => startOrResumeAttempt({ user, db, trackId }),
+      attemptKind: isFinalExam ? FINAL_EXAM_KIND : undefined,
+      start: () => isFinalExam
+        ? startOrResumeFinalExam({ user, db, trackId })
+        : startOrResumeAttempt({ user, db, trackId }),
       // `session.stop()` before navigating away in both branches below:
       // otherwise openAttemptSession's own `beforeunload` guard (there to
       // warn a candidate who tries to leave mid-answer) is still attached

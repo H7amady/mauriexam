@@ -608,8 +608,11 @@ export async function submitAttempt({ user, db, attemptId }) {
       score: persistedScore,
     });
 
-    if (activationSnap.exists() && activationSnap.data().inProgressAttemptId === attemptId) {
-      transaction.update(activationRef, { inProgressAttemptId: null });
+    const lockField = attempt.attemptKind === 'final_exam'
+      ? 'inProgressFinalAttemptId'
+      : 'inProgressAttemptId';
+    if (activationSnap.exists() && activationSnap.data()[lockField] === attemptId) {
+      transaction.update(activationRef, { [lockField]: null });
     }
 
     return { alreadySubmitted: false, score: persistedScore };

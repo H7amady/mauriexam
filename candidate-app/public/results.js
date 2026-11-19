@@ -285,7 +285,8 @@ async function begin(user) {
     if (attempt.isTrial) { showError(t('results.trialNotGraded')); return; }
 
     if (attempt.status !== 'completed') {
-      location.href = `./exam.html?track=${encodeURIComponent(attempt.trackId)}`;
+      const mode = attempt.attemptKind === 'final_exam' ? '&mode=final' : '';
+      location.href = `./exam.html?track=${encodeURIComponent(attempt.trackId)}${mode}`;
       return;
     }
 
@@ -305,7 +306,9 @@ async function begin(user) {
     // exam result.
     const trackName = attempt.isChapterReview
       ? t('results.chapterReviewDash', { track: baseTrackName, category: attempt.category })
-      : baseTrackName;
+      : attempt.attemptKind === 'final_exam'
+        ? t('results.finalExamDash', { track: baseTrackName })
+        : baseTrackName;
     if (auth.currentUser?.uid !== user.uid) return;
     const score = scoreAttempt(attempt.questions || [], attempt.answers || {});
 

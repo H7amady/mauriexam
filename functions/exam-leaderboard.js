@@ -50,6 +50,7 @@ function isEligible(attempt) {
   return attempt?.status === 'completed'
     && attempt.isTrial !== true
     && attempt.isChapterReview !== true
+    && attempt.attemptKind !== 'final_exam'
     && Array.isArray(attempt.questions)
     && attempt.questions.length === 60
     && attempt.timeLimitMinutes === 120

@@ -141,6 +141,17 @@ service cloud.firestore {
         isActiveNonExpiredActivation(request.auth.uid, data.trackId);
     }
 
+    function canCreateFinalExamAttempt(data) {
+      return data.keys().hasOnly(
+          ['candidateUid', 'trackId', 'finalExamId', 'attemptKind', 'status', 'startedAt',
+           'timeLimitMinutes', 'questions', 'answers']) &&
+        data.attemptKind == 'final_exam' &&
+        data.finalExamId is string && data.finalExamId == data.trackId &&
+        data.timeLimitMinutes == 120 && data.questions.size() == 60 &&
+        isWellFormedAttemptCore(data) &&
+        isActiveNonExpiredActivation(request.auth.uid, data.trackId);
+    }
+
     // tracks/{trackId} — public read (candidate app needs the dropdown/catalog
     // without being signed in yet). Full authoring (creating a track,
     // categoryQuotas, timeLimitMinutes, name, ...) stays out of scope here
@@ -211,6 +222,24 @@ service cloud.firestore {
     match /trackRevisionSheets/{trackId} {
       allow read: if isAdmin() ||
         (hasCurrentCandidateSession(request.auth.uid) && isActiveNonExpiredActivation(request.auth.uid, trackId));
+      allow write: if isAdmin();
+    }
+
+    // A fixed, repeatable 60-question final exam per paid Track. Metadata
+    // and questions remain inaccessible to anonymous trials and to
+    // candidates without an active, non-expired activation.
+    match /finalExams/{trackId} {
+      allow read: if isAdmin() ||
+        (hasCurrentCandidateSession(request.auth.uid) &&
+         isActiveNonExpiredActivation(request.auth.uid, trackId));
+      allow write: if isAdmin();
+    }
+
+    match /finalExamQuestions/{questionId} {
+      allow read: if isAdmin() ||
+        (hasCurrentCandidateSession(request.auth.uid) &&
+         resource.data.trackId is string &&
+         isActiveNonExpiredActivation(request.auth.uid, resource.data.trackId));
       allow write: if isAdmin();
     }
 
@@ -308,7 +337,9 @@ service cloud.firestore {
       // Firestore write that skips exam-core.js entirely must not be able
       // to ignore an expired window or exhausted credits.
       allow create: if hasCurrentCandidateSession(request.auth.uid) &&
-        (canCreateExamAttempt(request.resource.data) || canCreateChapterReviewAttempt(request.resource.data));
+        (canCreateExamAttempt(request.resource.data) ||
+         canCreateChapterReviewAttempt(request.resource.data) ||
+         canCreateFinalExamAttempt(request.resource.data));
 
       // AD-4: while `status == 'in_progress'`, the owning Candidate may
       // write only the `answers` map field — an explicit allow-list via
@@ -540,6 +571,22 @@ service cloud.firestore {
           && resource.data.inProgressAttemptId is string
           && resource.data.inProgressAttemptId.size() > 0
           && request.resource.data.inProgressAttemptId == null;
+
+        // Final exams are unlimited and therefore use a separate lock with
+        // no attemptCreditsRemaining mutation. This keeps an ordinary exam
+        // and its final exam independent while still preventing duplicate
+        // concurrent final attempts.
+        allow update: if hasCurrentCandidateSession(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inProgressFinalAttemptId'])
+          && (!('inProgressFinalAttemptId' in resource.data) || resource.data.inProgressFinalAttemptId == null)
+          && request.resource.data.inProgressFinalAttemptId is string
+          && request.resource.data.inProgressFinalAttemptId.size() > 0;
+
+        allow update: if hasCurrentCandidateSession(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inProgressFinalAttemptId'])
+          && resource.data.inProgressFinalAttemptId is string
+          && resource.data.inProgressFinalAttemptId.size() > 0
+          && request.resource.data.inProgressFinalAttemptId == null;
 
         allow delete: if false;
       }

@@ -15,7 +15,7 @@ import { commitAttemptSnapshot } from './exam-core.js';
 // via `onConflict` and hands the caller a plain one-line message to show
 // through its own existing error area, since a silently frozen exam would be
 // more confusing than a short explanation.
-export async function openAttemptSession({ user, db, trackId, start, onCompleted, onConflict, onReconciled = () => {}, isTrial = false, isChapterReview = false, category = undefined, isCurrentUser = () => true }) {
+export async function openAttemptSession({ user, db, trackId, start, onCompleted, onConflict, onReconciled = () => {}, isTrial = false, isChapterReview = false, attemptKind = undefined, category = undefined, isCurrentUser = () => true }) {
   let trusted = false, cached;
   try {
     await attemptStorage.setOwner(user.uid);
@@ -36,6 +36,7 @@ export async function openAttemptSession({ user, db, trackId, start, onCompleted
     // picked) instead of starting the fresh session the Candidate asked for.
     cached = (await attemptStorage.list(user.uid)).find(s => s.trackId === trackId &&
       Boolean(s.data.isTrial) === isTrial && Boolean(s.data.isChapterReview) === isChapterReview &&
+      (s.data.attemptKind || undefined) === attemptKind &&
       (!isChapterReview || s.data.category === category) &&
       s.data.status === 'in_progress');
   } catch { /* local storage unavailable — proceed without a cached copy. */ }
