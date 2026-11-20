@@ -14,21 +14,7 @@ const trackSets = [
   ['cnss-gestionnaire-rh', 'cnss-gestionnaire-rh-fr', hrTopics, 'مسير موارد بشرية — CNSS', 'Gestionnaire des ressources humaines — CNSS'],
 ];
 
-const definitionStems = [
-  ['أي العبارات الآتية تضبط المفهوم المقصود بدقة؟', 'Quelle proposition définit avec précision la notion visée ?'],
-  ['اختر التحديد الاصطلاحي الصحيح دون الخلط بمفهوم مجاور.', 'Retenez la définition exacte, sans la confondre avec une notion voisine.'],
-  ['أي خيار يعبّر عن المعنى المهني الأدق؟', 'Quelle option exprime le sens professionnel le plus exact ?'],
-];
-const principleStems = [
-  ['بناءً على القاعدة المعروضة، ما النتائج أو الضوابط الصحيحة؟', 'Au regard de la règle présentée, quelles conséquences ou précautions sont exactes ?'],
-  ['ما العبارات التي تنسجم مع التحليل السليم لهذا المحور؟', 'Quelles propositions concordent avec une analyse correcte de ce thème ?'],
-  ['حدّد الاستنتاجات التي يمكن الدفاع عنها مهنيًا.', 'Identifiez les conclusions professionnellement défendables.'],
-];
-const auditStems = [
-  ['عند فحص ملف أو تقرير في هذا المحور، ما الاختبارات الصحيحة؟', 'Lors du contrôle d’un dossier ou d’un rapport sur ce thème, quelles vérifications sont pertinentes ?'],
-  ['ما المؤشرات التي تدعم قرارًا معللًا بدل الانطباع العام؟', 'Quels éléments étayent une décision motivée plutôt qu’une simple impression ?'],
-  ['اختر عناصر التحليل التي ينبغي تثبيتها قبل اعتماد النتيجة.', 'Retenez les éléments d’analyse à établir avant de valider la conclusion.'],
-];
+const letters = ['A', 'B', 'C', 'D', 'E'];
 
 function seededShuffle(values, seed) {
   const result = [...values];
@@ -51,25 +37,99 @@ function localized(value, language) {
   return value[language === 'ar' ? 0 : 1];
 }
 
+function directStem(topic, language) {
+  const prompt = localized(topic.prompt, language);
+  return language === 'ar'
+    ? `${prompt} ورد هذا المفهوم ضمن مذكرة فنية، وطُلب تمييزه عن المصطلحات المجاورة. أي خيار يحدد معناه الدقيق؟`
+    : `${prompt} Cette notion figure dans une note technique et doit être distinguée des concepts voisins. Quelle option en donne la définition exacte ?`;
+}
+
+function principleStem(topic, language, topicIndex) {
+  const prompt = localized(topic.prompt, language);
+  const ar = [
+    `في تحليل يتعلق بـ${prompt}، أي النتائج تبقى صحيحة بعد استبعاد التعميمات غير المبررة؟`,
+    `يعرض تقرير مهني محور ${prompt} دون بيان حدوده. ما العبارات التي ينبغي اعتمادها لتصحيح التحليل؟`,
+    `طُلب إبداء رأي معلل في ${prompt}. أي الاستنتاجات يمكن الدفاع عنها استنادًا إلى المفهوم نفسه؟`,
+    `أثناء مناقشة ${prompt} اختلطت القاعدة بنتائج لا تلزم عنها. حدّد العبارات المنضبطة مهنيًا.`,
+    `أي المقترحات الآتية تعكس تطبيقًا سليمًا لـ${prompt} دون تجاوز المعطيات المتاحة؟`,
+  ];
+  const fr = [
+    `Dans une analyse portant sur ${prompt}, quelles conclusions demeurent exactes une fois écartées les généralisations injustifiées ?`,
+    `Un rapport traite de ${prompt} sans en préciser les limites. Quelles propositions doivent être retenues pour rectifier l’analyse ?`,
+    `Un avis motivé est demandé au sujet de ${prompt}. Quelles conclusions peuvent être défendues à partir de la notion elle-même ?`,
+    `Lors d’un échange sur ${prompt}, la règle a été confondue avec des conséquences qui n’en découlent pas. Retenez les propositions rigoureuses.`,
+    `Parmi les propositions suivantes, lesquelles appliquent correctement ${prompt} sans dépasser les données disponibles ?`,
+  ];
+  return (language === 'ar' ? ar : fr)[topicIndex % 5];
+}
+
+function auditStem(topic, language, topicIndex, asCase) {
+  const prompt = localized(topic.prompt, language);
+  if (asCase) {
+    const base = localized(topic.caseStem, language).replace(/[؟?]\s*$/, '');
+    return language === 'ar'
+      ? `${base}. أحال المسؤول الملف إلى لجنة المراجعة قبل اتخاذ القرار، وطلب منها اختبار سلامة البيانات والافتراضات والأثر المتوقع. ما عناصر الفحص التي يجب أن تثبتها اللجنة في محضرها؟`
+      : `${base}. Avant toute décision, le responsable transmet le dossier au comité de revue et lui demande de contrôler les données, les hypothèses et l’incidence attendue. Quels éléments le comité doit-il consigner ?`;
+  }
+  const ar = [
+    `قبل اعتماد نتيجة تخص ${prompt}، ما الأدلة والاختبارات التي تمنع بناء القرار على انطباع غير موثق؟`,
+    `أظهر ملف ${prompt} نتيجة موجزة دون مسار تحقق. أي عناصر يجب فحصها قبل توقيع التقرير؟`,
+    `يراجع مفتش البيانات المتعلقة بـ${prompt}. ما الاختبارات التي تمنحه أساسًا مهنيًا كافيًا للنتيجة؟`,
+    `اعترض مسؤول على تقرير ${prompt} لغياب الأدلة. ما الوثائق والمؤشرات التي تعالج الاعتراض فعليًا؟`,
+    `عند تقييم جودة العمل في ${prompt}، أي عناصر تحقق تكشف الخطأ أو التحيز بدل إعادة وصف النتيجة؟`,
+  ];
+  const fr = [
+    `Avant de valider une conclusion relative à ${prompt}, quelles preuves et vérifications évitent une décision fondée sur une impression non documentée ?`,
+    `Un dossier sur ${prompt} présente une conclusion sans chemin de contrôle. Quels éléments faut-il examiner avant de signer le rapport ?`,
+    `Un inspecteur révise les données relatives à ${prompt}. Quels contrôles lui donnent une base professionnelle suffisante ?`,
+    `Un responsable conteste un rapport sur ${prompt} faute de preuves. Quels documents et indicateurs répondent réellement à cette objection ?`,
+    `Pour apprécier la qualité du travail sur ${prompt}, quels contrôles révèlent l’erreur ou le biais au lieu de simplement reformuler le résultat ?`,
+  ];
+  return (language === 'ar' ? ar : fr)[topicIndex % 5];
+}
+
+function primaryCaseStem(topic, language) {
+  const base = localized(topic.caseStem, language).replace(/[؟?]\s*$/, '');
+  return language === 'ar'
+    ? `${base}. قبل اعتماد الجواب، افترض أن الملف سيخضع لمراجعة مستقلة وأن كل استنتاج يجب أن يبقى داخل حدود الوقائع المذكورة. ما الخيارات التي تؤدي إلى قرار مهني سليم؟`
+    : `${base}. Avant de répondre, supposez que le dossier fera l’objet d’une revue indépendante et que chaque conclusion doit rester dans les limites des faits indiqués. Quelles options conduisent à une décision professionnelle rigoureuse ?`;
+}
+
+function detailedExplanation(topic, language, optionPayload) {
+  const accepted = optionPayload
+    .map((item, index) => ({ ...item, letter: letters[index] }))
+    .filter((item) => item.correct)
+    .map((item) => language === 'ar'
+      ? `الخيار ${item.letter} صحيح: «${localized(item.text, language)}» ينسجم مع القاعدة والمعطيات المعروضة.`
+      : `L’option ${item.letter} est correcte : « ${localized(item.text, language)} » concorde avec la règle et les données présentées.`);
+  const rejected = optionPayload
+    .map((item, index) => ({ ...item, letter: letters[index] }))
+    .filter((item) => !item.correct)
+    .map((item) => language === 'ar'
+      ? `الخيار ${item.letter} مستبعد: «${localized(item.text, language)}» يخلط بين مفاهيم أو يستنتج ما لا تثبته الوقائع.`
+      : `L’option ${item.letter} est écartée : « ${localized(item.text, language)} » confond des notions ou tire une conclusion non établie.`);
+  return `${localized(topic.explanation, language)} ${[...accepted, ...rejected].join(' ')}`;
+}
+
 function buildQuestion({ topic, topicIndex, variant, language, trackId, serial }) {
   const id = `${trackId}-final-${String(serial + 1).padStart(2, '0')}`;
   let stem;
   let correct;
   let wrong;
   if (variant === 0) {
-    stem = `${localized(definitionStems[topicIndex % definitionStems.length], language)} ${localized(topic.prompt, language)}`;
+    stem = directStem(topic, language);
     correct = [topic.definition];
     wrong = topic.neighbours;
   } else if (variant === 1) {
-    stem = `${localized(principleStems[topicIndex % principleStems.length], language)} ${localized(topic.prompt, language)}`;
+    stem = principleStem(topic, language, topicIndex);
     correct = topic.valid;
     wrong = topic.invalid;
   } else if (variant === 2) {
-    stem = localized(topic.caseStem, language);
+    stem = primaryCaseStem(topic, language);
     correct = topic.caseValid;
     wrong = topic.caseInvalid;
   } else {
-    stem = `${localized(auditStems[topicIndex % auditStems.length], language)} ${localized(topic.prompt, language)}`;
+    stem = auditStem(topic, language, topicIndex, topicIndex < 5);
     const desired = topicIndex < 6 ? 4 : 2;
     correct = topic.auditValid.slice(0, desired);
     wrong = topic.auditInvalid.slice(0, 5 - desired);
@@ -89,10 +149,10 @@ function buildQuestion({ topic, topicIndex, variant, language, trackId, serial }
     question: { [language]: stem },
     options,
     correctAnswers: optionPayload.flatMap((item, index) => item.correct ? [options[index].optionId] : []),
-    explanation: { [language]: localized(topic.explanation, language) },
+    explanation: { [language]: detailedExplanation(topic, language, optionPayload) },
     sources: topic.sources,
     weight: [1.2, 1.8, 3][serial % 3],
-    isCaseStudy: variant === 2,
+    isCaseStudy: variant === 2 || (variant === 3 && topicIndex < 5),
   };
 }
 
@@ -112,7 +172,7 @@ function build(trackId, language, topics, title) {
     status: 'live',
     questionCount: 60,
     timeLimitMinutes: 120,
-    version: 'final-2026-11-19-v1',
+    version: 'final-2026-11-20-v2',
     questions,
   };
 }
