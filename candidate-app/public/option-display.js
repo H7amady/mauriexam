@@ -18,3 +18,9 @@ export function optionFeedbackLabels(options, optionFeedback, resolveText) {
     return [`${optionLetter(index)} — ${resolveText(option.text)}: ${feedback}`];
   });
 }
+
+export function explanationWithoutStaleLetters(text) {
+  const value = typeof text === 'string' ? text.trim() : '';
+  const staleLetter = value.search(/(?:الخيار\s+[A-E]|(?:L['’]option|option)\s+[A-E])/i);
+  return (staleLetter === -1 ? value : value.slice(0, staleLetter)).trim();
+}

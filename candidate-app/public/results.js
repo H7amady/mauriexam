@@ -18,7 +18,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { scoreAttempt, formatPoints } from './exam-score.js';
-import { optionLetter, correctAnswerLabels, optionFeedbackLabels } from './option-display.js';
+import { optionLetter, correctAnswerLabels, optionFeedbackLabels, explanationWithoutStaleLetters } from './option-display.js';
 import { attemptStorage, snapshotOf } from './attempt-storage.js';
 import { isTransientError } from './attempt-sync.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
@@ -195,7 +195,7 @@ function renderQuestion(question, index, questionScore) {
     feedback.appendChild(partial);
   }
 
-  const explanationText = bilingual(question.explanation);
+  const explanationText = explanationWithoutStaleLetters(bilingual(question.explanation));
   if (explanationText) {
     const explanation = document.createElement('p');
     explanation.className = 'explanation';
