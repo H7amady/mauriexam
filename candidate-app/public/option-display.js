@@ -10,3 +10,11 @@ export function correctAnswerLabels(options, correctAnswers, resolveText) {
       : []
   ));
 }
+
+export function optionFeedbackLabels(options, optionFeedback, resolveText) {
+  return (options ?? []).flatMap((option, index) => {
+    const feedback = resolveText(optionFeedback?.[option.optionId]);
+    if (!feedback) return [];
+    return [`${optionLetter(index)} — ${resolveText(option.text)}: ${feedback}`];
+  });
+}

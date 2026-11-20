@@ -32,7 +32,9 @@ for (const trackId of tracks) {
       const opening = openingKey(question.question[exam.language]);
       openingCounts.set(opening, (openingCounts.get(opening) || 0) + 1);
       assert.ok(question.explanation[exam.language].length >= 180, `${question.questionId} needs a substantive correction`);
-      assert.match(question.explanation[exam.language], exam.language === 'ar' ? /الخيار [A-E]/ : /option [A-E]/i);
+      assert.doesNotMatch(question.explanation[exam.language], exam.language === 'ar' ? /الخيار [A-E]/ : /option [A-E]/i);
+      assert.deepEqual(Object.keys(question.optionFeedback || {}).sort(), question.options.map((option) => option.optionId).sort());
+      assert.ok(Object.values(question.optionFeedback).every((feedback) => feedback[exam.language]?.length >= 35));
       if (question.isCaseStudy) {
         assert.ok(question.question[exam.language].length >= 100, `${question.questionId} case is too short`);
       }

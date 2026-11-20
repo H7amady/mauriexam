@@ -14,8 +14,6 @@ const trackSets = [
   ['cnss-gestionnaire-rh', 'cnss-gestionnaire-rh-fr', hrTopics, 'مسير موارد بشرية — CNSS', 'Gestionnaire des ressources humaines — CNSS'],
 ];
 
-const letters = ['A', 'B', 'C', 'D', 'E'];
-
 function seededShuffle(values, seed) {
   const result = [...values];
   let state = ((seed + 1) * 2654435761) >>> 0;
@@ -95,20 +93,10 @@ function primaryCaseStem(topic, language) {
     : `${base}. Avant de répondre, supposez que le dossier fera l’objet d’une revue indépendante et que chaque conclusion doit rester dans les limites des faits indiqués. Quelles options conduisent à une décision professionnelle rigoureuse ?`;
 }
 
-function detailedExplanation(topic, language, optionPayload) {
-  const accepted = optionPayload
-    .map((item, index) => ({ ...item, letter: letters[index] }))
-    .filter((item) => item.correct)
-    .map((item) => language === 'ar'
-      ? `الخيار ${item.letter} صحيح: «${localized(item.text, language)}» ينسجم مع القاعدة والمعطيات المعروضة.`
-      : `L’option ${item.letter} est correcte : « ${localized(item.text, language)} » concorde avec la règle et les données présentées.`);
-  const rejected = optionPayload
-    .map((item, index) => ({ ...item, letter: letters[index] }))
-    .filter((item) => !item.correct)
-    .map((item) => language === 'ar'
-      ? `الخيار ${item.letter} مستبعد: «${localized(item.text, language)}» يخلط بين مفاهيم أو يستنتج ما لا تثبته الوقائع.`
-      : `L’option ${item.letter} est écartée : « ${localized(item.text, language)} » confond des notions ou tire une conclusion non établie.`);
-  return `${localized(topic.explanation, language)} ${[...accepted, ...rejected].join(' ')}`;
+function detailedExplanation(topic, language) {
+  return language === 'ar'
+    ? `${localized(topic.explanation, language)} يبدأ التصحيح بتحديد القاعدة أو المفهوم الحاكم، ثم يربط كل نتيجة بالوقائع المذكورة فقط؛ فلا يُقبل تعميم مطلق، ولا خلط بين مفاهيم متجاورة، ولا استنتاج لا يسنده الملف. وتُقرأ تعليلات الخيارات أدناه وفق ترتيبها الظاهر في هذه المحاولة.`
+    : `${localized(topic.explanation, language)} La correction identifie d’abord la règle ou la notion directrice, puis rattache chaque conséquence aux seuls faits indiqués : aucune généralisation absolue, confusion de notions voisines ou conclusion non établie n’est admise. Les motifs ci-dessous suivent l’ordre affiché dans cette tentative.`;
 }
 
 function buildQuestion({ topic, topicIndex, variant, language, trackId, serial }) {
@@ -143,13 +131,24 @@ function buildQuestion({ topic, topicIndex, variant, language, trackId, serial }
     optionId: `${id}-o${index + 1}`,
     text: { [language]: localized(item.text, language) },
   }));
+  const optionFeedback = Object.fromEntries(optionPayload.map((item, index) => [
+    options[index].optionId,
+    { [language]: language === 'ar'
+      ? (item.correct
+        ? 'صحيح؛ ينسجم هذا الاختيار مع القاعدة ومع حدود الوقائع المعروضة.'
+        : 'غير صحيح؛ يخلط هذا الاختيار بين مفاهيم أو يستنتج نتيجة لا تثبتها الوقائع.')
+      : (item.correct
+        ? 'Correct ; ce choix concorde avec la règle et reste dans les limites des faits présentés.'
+        : 'Incorrect ; ce choix confond des notions ou tire une conclusion que les faits n’établissent pas.') },
+  ]));
   return {
     questionId: id,
     category: localized(topic.category, language),
     question: { [language]: stem },
     options,
     correctAnswers: optionPayload.flatMap((item, index) => item.correct ? [options[index].optionId] : []),
-    explanation: { [language]: detailedExplanation(topic, language, optionPayload) },
+    explanation: { [language]: detailedExplanation(topic, language) },
+    optionFeedback,
     sources: topic.sources,
     weight: [1.2, 1.8, 3][serial % 3],
     isCaseStudy: variant === 2 || (variant === 3 && topicIndex < 5),

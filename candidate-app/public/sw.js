@@ -18,7 +18,7 @@
 // doesn't switch code under a candidate mid-attempt on some future routine
 // deploy.
 const FORCE_TAKEOVER = true;
-const RELEASE = 'candidate-shell-20261119-cnss-final-exams';
+const RELEASE = 'candidate-shell-20261120-dynamic-option-feedback';
 const LOCAL = ['index.html', 'exam.html', 'trial.html', 'sample.html', 'results.html', 'review.html', 'revision.html', 'offline.js',
   'firebase-config.js', 'auth-storage.js', 'alias.js', 'status.js', 'status-core.js', 'track-experience.js', 'exam.js',
   'exam-core.js', 'final-exam-core.js', 'exam-draw.js', 'exam-score.js', 'option-display.js', 'bank-coverage.js', 'trial.js', 'trial-core.js',

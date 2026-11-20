@@ -18,7 +18,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase-config.js';
 import { scoreAttempt, formatPoints } from './exam-score.js';
-import { optionLetter, correctAnswerLabels } from './option-display.js';
+import { optionLetter, correctAnswerLabels, optionFeedbackLabels } from './option-display.js';
 import { attemptStorage, snapshotOf } from './attempt-storage.js';
 import { isTransientError } from './attempt-sync.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
@@ -202,6 +202,14 @@ function renderQuestion(question, index, questionScore) {
     explanation.dir = 'auto';
     explanation.textContent = explanationText;
     feedback.appendChild(explanation);
+  }
+
+  for (const label of optionFeedbackLabels(question.options, question.optionFeedback, bilingual)) {
+    const optionExplanation = document.createElement('p');
+    optionExplanation.className = 'option-explanation';
+    optionExplanation.dir = 'auto';
+    optionExplanation.textContent = label;
+    feedback.appendChild(optionExplanation);
   }
 
   const correctTexts = correctAnswerLabels(
