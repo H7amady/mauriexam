@@ -1,17 +1,21 @@
 #!/usr/bin/env node
-import { initializeApp } from 'firebase-admin/app';
+import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { validateFinalExamDefinition } from '../candidate-app/public/final-exam-core.js';
 import { resolveTarget } from './lib/target-project.mjs';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const positional = args.filter((value) => value !== '--dry-run');
+const production = args.includes('--production');
+const positional = args.filter((value) => !['--dry-run', '--production'].includes(value));
 const [trackId, file] = positional;
 if (!trackId || !file) {
-  console.error('Usage: node scripts/publish-final-exam.mjs <trackId> <file.json> [--dry-run]');
+  console.error('Usage: node scripts/publish-final-exam.mjs <trackId> <file.json> [--dry-run] [--production]');
   process.exit(1);
 }
 
@@ -51,8 +55,39 @@ for (let n = 1; n <= 4; n += 1) {
 console.log(`Validated ${trackId}: 60 questions; weights 20/20/20; n=${nCounts.slice(1).join('/')}; positions=${positionCounts.join('/')}.`);
 if (dryRun) process.exit(0);
 
-const { projectId } = resolveTarget();
-const db = getFirestore(initializeApp({ projectId }));
+let projectId;
+let firebaseCredential;
+let temporaryCredentialPath;
+if (production) {
+  projectId = 'mauriexam';
+  if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    firebaseCredential = applicationDefault();
+  } else {
+    // Reuse the already-authorized local Firebase CLI account without ever
+    // printing or persisting its refresh token in this repository.
+    const require = createRequire(import.meta.url);
+    const firebaseToolsRoot = path.join(process.env.APPDATA || '', 'npm', 'node_modules', 'firebase-tools', 'lib');
+    const auth = require(path.join(firebaseToolsRoot, 'auth.js'));
+    const api = require(path.join(firebaseToolsRoot, 'api.js'));
+    const account = auth.getProjectDefaultAccount(process.cwd()) || auth.getGlobalDefaultAccount();
+    if (!account?.tokens?.refresh_token) throw new Error('No Firebase CLI login is available for production publication.');
+    temporaryCredentialPath = path.join(os.tmpdir(), `mauriexam-firebase-${randomUUID()}.json`);
+    writeFileSync(temporaryCredentialPath, JSON.stringify({
+      type: 'authorized_user',
+      client_id: api.clientId(),
+      client_secret: api.clientSecret(),
+      refresh_token: account.tokens.refresh_token,
+    }), { mode: 0o600 });
+    process.env.GOOGLE_APPLICATION_CREDENTIALS = temporaryCredentialPath;
+    process.on('exit', () => {
+      try { unlinkSync(temporaryCredentialPath); } catch { /* already removed */ }
+    });
+    firebaseCredential = applicationDefault();
+  }
+} else {
+  ({ projectId } = resolveTarget());
+}
+const db = getFirestore(initializeApp({ projectId, ...(firebaseCredential ? { credential: firebaseCredential } : {}) }));
 const track = await db.collection('tracks').doc(trackId).get();
 if (!track.exists) throw new Error(`Unknown Track: ${trackId}`);
 
