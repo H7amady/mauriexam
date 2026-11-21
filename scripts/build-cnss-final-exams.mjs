@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { economicTopics } from './final-exam-content/economic.mjs';
+import { economicFinalArabic } from './final-exam-content/economic-final-ar.mjs';
 import { legalTopics } from './final-exam-content/legal.mjs';
 import { hrTopics } from './final-exam-content/hr.mjs';
 
@@ -178,7 +179,9 @@ function build(trackId, language, topics, title) {
 
 for (const [arTrack, frTrack, topics, arTitle, frTitle] of trackSets) {
   for (const [trackId, language, title] of [[arTrack, 'ar', arTitle], [frTrack, 'fr', frTitle]]) {
-    const definition = build(trackId, language, topics, title);
+    const definition = trackId === 'cnss-cadre-economique'
+      ? economicFinalArabic
+      : build(trackId, language, topics, title);
     writeFileSync(path.join(outputDir, `${trackId}.json`), JSON.stringify(definition, null, 2));
     console.log(`Built ${trackId}: ${definition.questions.length} questions.`);
   }

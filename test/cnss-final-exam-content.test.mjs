@@ -24,7 +24,8 @@ for (const trackId of tracks) {
     const file = new URL(`../scratchpad/cnss-final-exams/${trackId}.json`, import.meta.url);
     const exam = JSON.parse(readFileSync(file, 'utf8'));
     validateFinalExamDefinition(exam);
-    assert.equal(exam.questions.filter((question) => question.isCaseStudy).length, 20);
+    const expectedCases = trackId === 'cnss-cadre-economique' ? 36 : 20;
+    assert.equal(exam.questions.filter((question) => question.isCaseStudy).length, expectedCases);
     assert.ok(exam.questions.every((question) => Array.isArray(question.sources) && question.sources.length));
     assert.equal(new Set(exam.questions.map((question) => question.question[exam.language].trim())).size, 60);
     const openingCounts = new Map();
