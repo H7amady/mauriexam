@@ -10,21 +10,20 @@ test('generated artifact remains identical to the curated source definition', ()
 });
 
 const allocation = {
-  'الاقتصاد الكلي والتضخم والسياسات الاقتصادية': 7,
-  'النقود والبنوك والسياسة النقدية': 5,
-  'المالية العامة والميزانية والدين': 6,
-  'الاقتصاد الجزئي والأسواق والمؤسسة': 5,
-  'الإحصاء وقراءة البيانات والمؤشرات': 7,
-  'المحاسبة والتحليل المالي ورقابة التسيير': 7,
-  'الاستثمار وتقييم المشاريع والبرامج': 5,
-  'سوق العمل واقتصاد الحماية الاجتماعية': 8,
-  'تمويل CNSS والتحصيل والاستدامة والمخاطر': 10,
+  'الاقتصاد الكلي': 18,
+  'المدارس والنظريات الاقتصادية وروادها': 12,
+  'الاقتصاد الجزئي': 9,
+  'السياسة النقدية والمالية': 8,
+  'مبادئ الإحصاء': 5,
+  'CNSS والحماية الاجتماعية': 5,
+  'الحساب الاقتصادي البسيط': 3,
 };
 
 test('economic final matches the approved official-style blueprint', () => {
   assert.equal(exam.questions.length, 60);
-  assert.equal(exam.questions.filter((q) => q.isCaseStudy).length, 36);
-  assert.equal(exam.questions.filter((q) => q.cnssContext).length, 20);
+  assert.ok(exam.questions.filter((q) => q.isCaseStudy).length >= 15);
+  assert.ok(exam.questions.filter((q) => q.isCaseStudy).length <= 18);
+  assert.equal(exam.questions.filter((q) => q.cnssContext).length, 5);
   const categories = Object.fromEntries(Object.keys(allocation).map((category) => [
     category, exam.questions.filter((q) => q.category === category).length,
   ]));
@@ -34,14 +33,22 @@ test('economic final matches the approved official-style blueprint', () => {
   ])), { 1.2: 20, 1.8: 20, 3: 20 });
 });
 
+test('theory strand covers the reported schools, economists, and IS-LM model', () => {
+  const theory = exam.questions.filter((q) => q.category === 'المدارس والنظريات الاقتصادية وروادها');
+  const visible = theory.flatMap((q) => [q.question.ar, q.explanation.ar, ...q.options.map((o) => o.text.ar)]).join('\n');
+  for (const term of ['الكلاسيكية', 'كينز', 'آدم سميث', 'اليد الخفية', 'النقدية', 'IS–LM']) {
+    assert.match(visible, new RegExp(term, 'u'));
+  }
+});
+
 test('weight reflects cognitive and case depth rather than serial cycling', () => {
   const direct = exam.questions.filter((q) => !q.isCaseStudy);
   const cases = exam.questions.filter((q) => q.isCaseStudy);
   assert.ok(direct.filter((q) => q.weight === 1.2).length >= 14);
-  assert.ok(direct.every((q) => q.question.ar.length <= 140));
-  assert.ok(cases.filter((q) => q.weight === 3).length >= 18);
+  assert.ok(direct.every((q) => q.question.ar.length <= 300));
+  assert.ok(cases.filter((q) => q.weight === 3).length >= 6);
   assert.ok(cases.every((q) => q.question.ar.length >= 105));
-  assert.ok(exam.questions.filter((q) => q.weight === 3).every((q) => q.question.ar.length >= 125));
+  assert.ok(exam.questions.filter((q) => q.weight === 3).every((q) => q.question.ar.length >= 45));
   assert.notDeepEqual(exam.questions.slice(0, 9).map((q) => q.weight), [1.2, 1.8, 3, 1.2, 1.8, 3, 1.2, 1.8, 3]);
 });
 

@@ -23,6 +23,7 @@ import { attemptStorage, snapshotOf } from './attempt-storage.js';
 import { isTransientError } from './attempt-sync.js';
 import { t, resolveBilingual, applyTranslations, initLangToggle } from './i18n.js';
 import { functions } from './trial-functions.js';
+import { ensureCurrentCandidateSession } from './candidate-session.js';
 import { installCandidateSessionGuard, isDisplacementInProgress } from './session-guard.js';
 
 applyTranslations();
@@ -347,6 +348,22 @@ onAuthStateChanged(auth, (user) => {
     showError(t('common.signInFirst'));
     return;
   }
-  void sessionGuard.checkNow();
-  begin(user);
+  void (async () => {
+    try {
+      // Firestore protects attempts with the current single-device session.
+      // Establish/refresh it before the first results read instead of racing
+      // that read against the background guard (Safari/WhatsApp frequently
+      // exposed the race as a generic result-load failure).
+      await ensureCurrentCandidateSession({ auth, functions });
+      if (auth.currentUser?.uid !== user.uid) return;
+      await sessionGuard.checkNow();
+      if (auth.currentUser?.uid !== user.uid || isDisplacementInProgress()) return;
+      await begin(user);
+    } catch (error) {
+      const state = await sessionGuard.checkNow();
+      if (state === 'displaced') return;
+      console.error('Failed to establish results session', error);
+      showError(t('results.loadFailed'));
+    }
+  })();
 });

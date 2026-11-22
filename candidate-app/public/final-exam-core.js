@@ -93,7 +93,20 @@ export async function startOrResumeFinalExam({ user, db, trackId, rng = Math.ran
 
   if (activation.inProgressFinalAttemptId) {
     const resumed = await loadOwnedAttempt(db, uid, activation.inProgressFinalAttemptId);
-    if (resumed) return resumed;
+    if (resumed?.data?.status === 'in_progress') return resumed;
+
+    // Releases locks left by the older browser submission path, which
+    // completed the Attempt but only cleared the ordinary-exam lock. A
+    // candidate affected by that bug otherwise reopens the same correction
+    // forever. The compare inside the transaction prevents this recovery
+    // from clearing a newer final attempt started concurrently elsewhere.
+    const staleAttemptId = activation.inProgressFinalAttemptId;
+    await runTransaction(db, async (transaction) => {
+      const currentSnapshot = await transaction.get(activationRef);
+      if (currentSnapshot.exists() && currentSnapshot.data().inProgressFinalAttemptId === staleAttemptId) {
+        transaction.update(activationRef, { inProgressFinalAttemptId: null });
+      }
+    });
   }
 
   const definitionSnapshot = await getDoc(doc(db, 'finalExams', trackId));

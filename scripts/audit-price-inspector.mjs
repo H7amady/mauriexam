@@ -1,0 +1,56 @@
+import fs from 'node:fs';
+
+const files = [
+  'scratchpad/french-four/mufattish-asaar.json',
+  'scratchpad/french-four/inspecteur-prix-fr.json',
+];
+
+const count = (values) => Object.fromEntries(
+  Object.entries(Object.groupBy(values, String)).map(([key, group]) => [key, group.length]),
+);
+const wordCount = (value) => value.trim().split(/\s+/u).filter(Boolean).length;
+
+for (const file of files) {
+  const bank = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const language = bank.track.requiredLanguages[0];
+  const questions = bank.questions;
+  const stems = questions.map((question) => question.question?.[language] ?? '');
+  const repeatedPhrases = [
+    'يراجع مفتش الأسعار ملفًا يتعلق',
+    'بالاستناد إلى',
+    'طُلب من مفتش الأسعار تقييم الملف',
+    'L’inspecteur des prix examine un dossier',
+    'Sur la base de',
+    "Il a été demandé à l'inspecteur des prix d'évaluer le dossier",
+  ].map((phrase) => ({ phrase, count: stems.filter((stem) => stem.includes(phrase)).length }))
+    .filter((item) => item.count > 0);
+  console.log(JSON.stringify({
+    file,
+    trackId: bank.trackId,
+    published: bank.track.published,
+    contentStatus: bank.track.contentStatus,
+    questions: questions.length,
+    weights: count(questions.map((question) => question.weight)),
+    categories: count(questions.map((question) => question.category)),
+    cases: questions.filter((question) => question.case === true).length,
+    correctAnswerCounts: count(questions.map((question) => question.correctAnswers.length)),
+    averageStemWords: Number((stems.reduce((sum, stem) => sum + wordCount(stem), 0) / stems.length).toFixed(1)),
+    shortStems: stems.filter((stem) => wordCount(stem) < 12).length,
+    longStems: stems.filter((stem) => wordCount(stem) > 80).length,
+    uniqueStems: new Set(stems).size,
+    missingSources: questions.filter((question) => !question.sources?.length).length,
+    missingExplanations: questions.filter((question) => !question.explanation?.[language]?.trim()).length,
+    repeatedPhrases,
+    revision: {
+      glossary: bank.revision.glossary?.length ?? 0,
+      distinctions: bank.revision.distinctionCards?.length ?? 0,
+      sections: bank.revision.sections?.length ?? 0,
+      sources: bank.revision.sources?.length ?? 0,
+      sectionKeys: bank.revision.sections?.map((section) => ({
+        title: section.title,
+        keys: Object.keys(section),
+        jsonCharacters: JSON.stringify(section).length,
+      })),
+    },
+  }, null, 2));
+}

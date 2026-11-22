@@ -6,9 +6,10 @@ process.env.GCLOUD_PROJECT = 'demo-mauriexam';
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
 
 const { initializeTestEnvironment } = await import('@firebase/rules-unit-testing');
-const { collection, doc, getDoc, setDoc, writeBatch } = await import('firebase/firestore');
+const { collection, doc, getDoc, setDoc, updateDoc, writeBatch } = await import('firebase/firestore');
 const { startOrResumeFinalExam } = await import('../candidate-app/public/final-exam-core.js');
-const { submitAttempt } = await import('../candidate-app/public/exam-core.js');
+const { submitAttempt, commitAttemptSnapshot } = await import('../candidate-app/public/exam-core.js');
+const { snapshotOf } = await import('../candidate-app/public/attempt-storage.js');
 
 let environment;
 const uid = 'final-exam-candidate';
@@ -96,5 +97,27 @@ test('starts, resumes, submits, and repeats a final exam without consuming ordin
   const repeated = await startOrResumeFinalExam({ user, db, trackId });
   assert.notEqual(repeated.attemptId, first.attemptId);
   assert.equal((await getDoc(doc(db, 'candidates', uid, 'activations', trackId))).data().attemptCreditsRemaining, 0);
+
+  // The browser does not call submitAttempt directly. It completes through
+  // attempt-session -> commitAttemptSnapshot, including online attempts.
+  // That real path must clear the final lock too, otherwise the next click
+  // resumes this now-completed attempt and sends the candidate back to its
+  // correction instead of creating another unlimited final attempt.
+  const snapshot = snapshotOf(uid, repeated.attemptId, repeated.data);
+  snapshot.pending = true;
+  const completed = await commitAttemptSnapshot({ user, db, snapshot });
+  assert.equal(completed.status, 'completed');
+  assert.equal((await getDoc(doc(db, 'candidates', uid, 'activations', trackId))).data().inProgressFinalAttemptId, null);
+
+  // Heal candidates affected before this fix: their completed attempt may
+  // still be stored in the final lock. Starting again must clear that stale
+  // lock and create a new attempt, not reopen the old correction forever.
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'candidates', uid, 'activations', trackId), {
+      inProgressFinalAttemptId: repeated.attemptId,
+    });
+  });
+  const third = await startOrResumeFinalExam({ user, db, trackId });
+  assert.notEqual(third.attemptId, repeated.attemptId);
 });
 

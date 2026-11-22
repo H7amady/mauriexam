@@ -673,7 +673,12 @@ export async function commitAttemptSnapshot({ user, db, snapshot }) {
     const score = scoreAttempt(remote.questions || [], answers);
     const aggregate = { totalPoints: score.totalPoints, maxPoints: score.maxPoints, scaledOutOf20: score.scaledOutOf20 };
     tx.update(ref, { status: 'completed', score: aggregate, submittedAt: serverTimestamp() });
-    if (activation.exists() && activation.data().inProgressAttemptId === snapshot.attemptId) tx.update(activationRef, { inProgressAttemptId: null });
+    const lockField = remote.attemptKind === 'final_exam'
+      ? 'inProgressFinalAttemptId'
+      : 'inProgressAttemptId';
+    if (activation.exists() && activation.data()[lockField] === snapshot.attemptId) {
+      tx.update(activationRef, { [lockField]: null });
+    }
     return { ...normalized, answers, status: 'completed', score: aggregate };
   });
 }
