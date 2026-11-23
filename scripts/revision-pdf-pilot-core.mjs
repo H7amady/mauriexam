@@ -5,6 +5,8 @@ export const REVISION_PDF_PILOT_TRACKS = Object.freeze({
   'cnss-cadre-juridique-fr': 'fr',
   'cnss-gestionnaire-rh': 'ar',
   'cnss-gestionnaire-rh-fr': 'fr',
+  'mufattish-asaar': 'ar',
+  'inspecteur-prix-fr': 'fr',
 });
 
 export function buildPilotChange({ trackId, track, sheet, enable }) {

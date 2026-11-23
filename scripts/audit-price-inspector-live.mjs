@@ -43,6 +43,10 @@ try {
       revisionExists: revision.exists,
       revisionSections: revision.data()?.sections?.length ?? 0,
       glossary: revision.data()?.glossary?.length ?? 0,
+      distinctions: revision.data()?.distinctionCards?.length ?? 0,
+      revisionPdfEnabled: track.data()?.revisionPdfEnabled === true,
+      sheetPdfEnabled: revision.data()?.pdfEnabled === true,
+      sheetLanguage: revision.data()?.language ?? null,
     }, null, 2));
   }
 } finally {

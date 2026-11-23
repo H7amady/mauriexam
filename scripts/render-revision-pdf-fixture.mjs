@@ -33,11 +33,20 @@ const PILOTS = [
     input: 'scratchpad/cnss-references/output/cnss-gestionnaire-rh-fr.json',
     output: 'cnss-gestionnaire-rh-fr.pdf', language: 'fr', trackName: 'Gestionnaire RH — CNSS',
   },
+  {
+    input: 'scratchpad/french-four/mufattish-asaar.json',
+    output: 'mufattish-asaar-ar.pdf', language: 'ar', trackName: 'مفتش أسعار',
+  },
+  {
+    input: 'scratchpad/french-four/inspecteur-prix-fr.json',
+    output: 'inspecteur-prix-fr.pdf', language: 'fr', trackName: 'Inspecteur des prix',
+  },
 ];
 
 await mkdir(OUTPUT, { recursive: true });
 for (const pilot of PILOTS) {
-  const raw = JSON.parse(await readFile(path.join(ROOT, pilot.input), 'utf8'));
+  const document = JSON.parse(await readFile(path.join(ROOT, pilot.input), 'utf8'));
+  const raw = document.revision ?? document;
   const sheet = validateRevisionPdfSheet({ ...raw, language: pilot.language, pdfEnabled: true });
   if (!sheet) throw new Error(`Invalid pilot sheet: ${pilot.input}`);
   const html = buildRevisionPdfHtml({
