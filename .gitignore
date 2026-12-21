@@ -6,9 +6,13 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 *.log
-*.env
-.env.local
+# Local environment files. Keep `.env.example` as the safe, tracked template.
+.env
+.env.*
+!.env.example
 serviceAccountKey.json
+admin-app/public/firebase-config.generated.js
+candidate-app/public/firebase-config.generated.js
 tmp/pdfs/
 scripts/backups/
 scratchpad/french-four/backups/

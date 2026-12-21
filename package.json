@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Exam Simulator (Mauritania Civil-Service Competitions) - project root scripts and infra config.",
   "scripts": {
+    "config:firebase": "node scripts/generate-firebase-config.mjs",
+    "predeploy": "npm run config:firebase",
     "emulators": "firebase emulators:start --only auth,firestore,storage,hosting",
     "seed": "node scripts/seed-emulator.mjs",
     "seed:questions": "node scripts/seed-questions.mjs",
