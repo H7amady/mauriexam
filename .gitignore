@@ -11,6 +11,7 @@ ui-debug.log
 serviceAccountKey.json
 tmp/pdfs/
 scripts/backups/
+scratchpad/french-four/backups/
 _bmad/render/
 _bmad/config.user.toml
 _bmad/custom/*.user.toml

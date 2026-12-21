@@ -9,12 +9,17 @@ const count = (values) => Object.fromEntries(
   Object.entries(Object.groupBy(values, String)).map(([key, group]) => [key, group.length]),
 );
 const wordCount = (value) => value.trim().split(/\s+/u).filter(Boolean).length;
+const normalized = (value) => String(value ?? '').trim().toLocaleLowerCase().replace(/\s+/gu, ' ');
 
 for (const file of files) {
   const bank = JSON.parse(fs.readFileSync(file, 'utf8'));
   const language = bank.track.requiredLanguages[0];
   const questions = bank.questions;
   const stems = questions.map((question) => question.question?.[language] ?? '');
+  const options = questions.flatMap((question) => question.options.map((option) => normalized(option.text?.[language])));
+  const optionCounts = count(options);
+  const explanations = questions.map((question) => normalized(question.explanation?.[language]));
+  const openings = count(stems.map((stem) => normalized(stem).split(/\s+/u).slice(0, 7).join(' ')));
   const repeatedPhrases = [
     'يراجع مفتش الأسعار ملفًا يتعلق',
     'بالاستناد إلى',
@@ -38,7 +43,12 @@ for (const file of files) {
     shortStems: stems.filter((stem) => wordCount(stem) < 12).length,
     longStems: stems.filter((stem) => wordCount(stem) > 80).length,
     uniqueStems: new Set(stems).size,
-    missingSources: questions.filter((question) => !question.sources?.length).length,
+    uniqueOptionRatio: Number((new Set(options).size / options.length).toFixed(4)),
+    maxOptionFrequency: Math.max(...Object.values(optionCounts)),
+    uniqueExplanationRatio: Number((new Set(explanations).size / explanations.length).toFixed(4)),
+    maxSevenWordOpeningFrequency: Math.max(...Object.values(openings)),
+    languageMetadataMismatches: questions.filter((question) => question.assessmentLanguage !== language).length,
+    missingSources: questions.filter((question) => !question.sourceRefs?.length).length,
     missingExplanations: questions.filter((question) => !question.explanation?.[language]?.trim()).length,
     repeatedPhrases,
     revision: {
